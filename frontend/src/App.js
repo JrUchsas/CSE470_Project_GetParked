@@ -46,17 +46,16 @@ function App() {
   }, []);
 
   const checkUserVehicles = async (userData) => {
-    if (userData && userData.id) {
-      try {
-        const vehicles = await getVehiclesByOwner(userData.id);
-        if (vehicles.length === 0) {
-          setShowVehicleRegistrationPrompt(true);
-        } else {
-          setShowVehicleRegistrationPrompt(false);
-        }
-      } catch (error) {
-        // Optionally, handle error by not showing the prompt or showing a generic error
-      }
+    if (!userData || !userData.id || userData.role === 'admin') {
+      setShowVehicleRegistrationPrompt(false);
+      return;
+    }
+
+    try {
+      const vehicles = await getVehiclesByOwner(userData.id);
+      setShowVehicleRegistrationPrompt(vehicles.length === 0);
+    } catch (error) {
+      // Optionally, handle error by not showing the prompt or showing a generic error
     }
   };
 
