@@ -2,34 +2,43 @@ const cron = require('node-cron');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
-// This cron job runs every hour
-const startScheduler = () => {
-  cron.schedule('0 * * * *', async () => { // Run every hour
-    try {
-      const overstayedReservations = await prisma.reservationHistory.findMany({
-        where: {
-          checkInTime: { not: null },
-          checkOutTime: null, // Still checked in
-          reservedEnd: { lt: new Date() }, // Booking period has ended
-          violationType: null, // Not yet flagged for overstay
-        },
-      });
+const checkOverstayedReservations = async () => {
+  const overstayedReservations = await prisma.reservationHistory.findMany({
+    where: {
+      checkInTime: { not: null },
+      checkOutTime: null, // Still checked in
+      reservedEnd: { lt: new Date() }, // Booking period has ended
+      violationType: null, // Not yet flagged for overstay
+    },
+  });
 
-      if (overstayedReservations.length > 0) {
-        const updatePromises = overstayedReservations.map(async (reservation) => {
-          await prisma.reservationHistory.update({
-            where: { id: reservation.id },
-            data: { violationType: 'Overstay', paymentStatus: 'Pending' },
-          });
-        });
-        await Promise.all(updatePromises);
-      }
+  if (overstayedReservations.length > 0) {
+    await Promise.all(
+      overstayedReservations.map((reservation) =>
+        prisma.reservationHistory.update({
+          where: { id: reservation.id },
+          data: { violationType: 'Overstay', paymentStatus: 'Pending' },
+        })
+      )
+    );
+  }
+
+  return overstayedReservations.length;
+};
+
+// Local development hourly scheduler; on Vercel this runs via Vercel Schedules (/api/cron/overstay).
+const startScheduler = () => {
+  cron.schedule('0 * * * *', async () => {
+    try {
+      await checkOverstayedReservations();
     } catch (error) {
+      console.error('Error checking overstayed reservations:', error);
     }
   });
 };
 
 module.exports = {
+  checkOverstayedReservations,
   startScheduler,
 };
 

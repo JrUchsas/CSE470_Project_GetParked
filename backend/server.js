@@ -9,7 +9,7 @@ const reservationHistoryRoutes = require('./routes/reservationHistoryRoutes');
 const userRoutes = require('./routes/userRoutes');
 const paymentInvoiceRoutes = require('./routes/paymentInvoiceRoutes');
 const adminRoutes = require('./routes/adminRoutes');
-const { startScheduler } = require('./services/scheduler');
+const { startScheduler, checkOverstayedReservations } = require('./services/scheduler');
 const feedbackRoutes = require('./routes/feedbackRoutes');
 const shareRoutes = require('./routes/shareRoutes');
 
@@ -22,6 +22,24 @@ app.use(express.json());
 
 app.get('/', (req, res) => {
   res.send('GetParked API with Prisma is running...');
+});
+
+app.get('/api', (req, res) => {
+  res.json({ status: 'ok', message: 'GetParked API with Prisma is running...' });
+});
+
+app.post('/api/cron/overstay', async (req, res) => {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret || req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+  try {
+    const flaggedCount = await checkOverstayedReservations();
+    return res.json({ ok: true, flaggedCount });
+  } catch (error) {
+    console.error('Scheduled overstay check failed:', error);
+    return res.status(500).json({ message: 'Failed to process overstay check' });
+  }
 });
 
 // API Routes
@@ -37,6 +55,10 @@ app.use('/api/feedback', feedbackRoutes);
 app.use('/api/share', shareRoutes);
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT);
 
-startScheduler();
+if (require.main === module) {
+  app.listen(PORT);
+  startScheduler();
+}
+
+module.exports = app;
