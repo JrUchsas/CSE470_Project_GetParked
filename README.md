@@ -1,74 +1,141 @@
 # GetParked
 
-A smart parking solution that allows users to find and reserve parking spots in advance.
+A smart parking management and reservation web application built for **CSE470**. Users can browse available parking slots, register vehicles, reserve spaces, check in/out, share reservations with other drivers, manage invoices, and submit feedback, while administrators manage slots, users, violations, and platform activity.
+
+---
 
 ## Features
 
-*   **Slot Booking:** View available slots based on location and time, and book a slot for a specific time duration.
-*   **Real-Time Slot Management:** Admin panel to add, edit, and remove parking slots, and view the status of each slot (occupied/free) with color-coded indicators.
-*   **Vehicle Registration:** Register a new vehicle to a user account, and update or delete vehicle information.
-*   **Entry/Exit Logging:** Log the check-in and check-out times of vehicles, and automatically calculate the duration of stay.
-*   **Payment System:** Automatically calculate the parking fee based on the duration of stay, and provide an online payment gateway (with a mock/pay-later option).
-*   **Reservation History:** View past reservations with details, and download invoices or receipts.
+- **Smart Slot Booking:** Browse available parking slots by floor, spot type, and status, and reserve spaces for custom durations.
+- **Vehicle Management:** Register, update, and remove user vehicles (`Car`, `SUV`, `Motorcycle`, etc.) with distinct vehicle icons and license plates.
+- **Check-In, Check-Out & Overstay Detection:** Track active stays, calculate parking fees automatically, and flag overstayed reservations hourly (`node-cron` locally, Vercel Schedules in production).
+- **Invoices & Payments:** View itemized reservation history and settle pending parking/violation invoices.
+- **Slot Sharing & Messaging:** Request or share reserved slots with other users through built-in request tracking and messaging.
+- **Admin Dashboard:** Manage users, slots, reservation records, violation flags, and feedback from role-protected admin routes.
 
-## Getting Started
+---
 
-These instructions will get you a copy of the project up and running on your local machine for development and testing purposes.
+## Tech Stack
+
+- **Frontend:** React 19, CRACO, React Router, Tailwind CSS, Axios
+- **Backend:** Node.js, Express 5, Prisma ORM, MongoDB, JWT (`jsonwebtoken`), `bcryptjs`
+- **Deployment:** Single-project Vercel setup (`vercel.json`) using Vercel Services & Vercel Schedules *(Beta)*
+
+---
+
+## Project Structure
+
+```text
+GetParked/
+├── backend/                # Express API, Prisma schema, seed script, scheduler
+│   ├── controllers/
+│   ├── middleware/
+│   ├── prisma/
+│   │   ├── schema.prisma   # MongoDB + Prisma models
+│   │   └── seed.js         # Default admin seeder
+│   ├── routes/
+│   ├── services/
+│   └── server.js
+├── frontend/               # React + CRACO + Tailwind client
+│   └── src/
+└── vercel.json             # Single-project Vercel Services & Schedules config
+```
+
+---
+
+## Local Development
 
 ### Prerequisites
 
-*   Node.js
-*   npm
-*   Prisma
+- Node.js (v18+ recommended)
+- npm
+- A MongoDB database (e.g., MongoDB Atlas)
 
-### Installation
+### 1. Clone the repository
 
-1.  Clone the repo
-    ```sh
-    git clone https://github.com/your_username_/GetParked.git
-    ```
-2.  Install NPM packages for the backend
-    ```sh
-    cd backend
-    npm install
-    ```
-3.  Install NPM packages for the frontend
-    ```sh
-    cd ../frontend
-    npm install
-    ```
-4.  Set up the database
-    ```sh
-    cd ../backend
-    npx prisma db push
-    ```
-5.  Start the backend server
-    ```sh
-    npm start
-    ```
-6.  Start the frontend development server
-    ```sh
-    cd ../frontend
-    npm start
-    ```
+```bash
+git clone https://github.com/JrUchsas/CSE470_Project_GetParked.git
+cd CSE470_Project_GetParked
+```
 
-## Usage
+### 2. Configure Backend & Database
 
-*   The application will be available at `http://localhost:3000`.
-*   The backend server will be running at `http://localhost:5000`.
+```bash
+cd backend
+npm install
+```
 
-## API Reference
+Create `backend/.env`:
 
-The API is documented in the backend's `routes` directory. Each file in this directory corresponds to a different resource, and defines the API endpoints for that resource.
+```env
+DATABASE_URL="your_mongodb_connection_string"
+JWT_SECRET="your_jwt_secret"
+CRON_SECRET="your_random_cron_secret_at_least_16_chars"
+PORT=5000
+```
 
-## Contributing
+Push the Prisma schema and seed the default admin account:
 
-Contributions are what make the open source community such an amazing place to learn, inspire, and create. Any contributions you make are **greatly appreciated**.
+```bash
+npx prisma db push
+npx prisma db seed
+```
 
-If you have a suggestion that would make this better, please fork the repo and create a pull request. You can also simply open an issue with the tag "enhancement".
+> **Default Admin Account (from `backend/prisma/seed.js`):**
+> - **Email:** `admin@gmail.com`
+> - **Password:** `admin12345`
+>
+> You can override these before running the seed using `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` environment variables. Be sure to change or rotate this password for live/public deployments.
 
-1.  Fork the Project
-2.  Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3.  Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4.  Push to the Branch (`git push origin feature/AmazingFeature`)
-5.  Open a Pull Request
+Start the backend server:
+
+```bash
+npm start
+```
+
+### 3. Configure & Run Frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+- Frontend runs on `http://localhost:3000`
+- Backend runs on `http://localhost:5000`
+
+---
+
+## Deploying to Vercel (Single Project)
+
+This repository includes [vercel.json](./vercel.json) configured for **Vercel Services** *(Beta)*, deploying both `frontend` and `backend` under one Vercel project (`*.vercel.app`):
+
+1. **MongoDB Atlas Network Access:** Allow connections from Vercel (`0.0.0.0/0`) under **Security → Network Access**.
+2. **Import Repo on Vercel:** Import `JrUchsas/CSE470_Project_GetParked` and keep **Root Directory** at `./` (repository root). Do not override top-level Build or Output settings.
+3. **Environment Variables:** Add the following in Vercel Project Settings:
+   - `DATABASE_URL` — your MongoDB Atlas URI
+   - `JWT_SECRET` — secret used to sign JWT tokens
+   - `CRON_SECRET` — random string (>= 16 chars) used by the hourly `/api/cron/overstay` Vercel Schedule
+   - *(Leave `REACT_APP_API_URL` and `PORT` unset; the frontend automatically routes requests to same-origin `/api` in production builds.)*
+4. **Deploy:** Vercel installs `backend` dependencies (running `prisma generate` via `postinstall`), builds the `frontend` bundle, routes `/api/*` to Express, and serves the React SPA on `/`.
+
+---
+
+## API Overview
+
+All backend routes are mounted in [backend/server.js](./backend/server.js):
+
+- `GET /api` — API health check
+- `/api/auth` — User registration, login, and password recovery
+- `/api/slots` — Parking slot CRUD and availability queries
+- `/api/vehicles` — User vehicle management
+- `/api/parking` — Check-in, check-out, and parking operations
+- `/api/reservation-history` — Reservation records, violations, and updates
+- `/api/users` — User profile and admin user management
+- `/api/payment-invoices` — Billing and invoice history
+- `/api/admin` — Admin routes
+- `/api/feedback` — User feedback submission and admin review
+- `/api/share` — Slot sharing requests and messaging
+- `POST /api/cron/overstay` — Protected hourly overstay check endpoint (`Bearer <CRON_SECRET>`)

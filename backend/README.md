@@ -31,24 +31,26 @@ These instructions will get you a copy of the backend up and running on your loc
 
 1.  Clone the repo
     ```sh
-    git clone https://github.com/your_username_/GetParked.git
+    git clone https://github.com/JrUchsas/CSE470_Project_GetParked.git
     ```
 2.  Navigate to the backend directory
     ```sh
-    cd GetParked/backend
+    cd CSE470_Project_GetParked/backend
     ```
 3.  Install NPM packages
     ```sh
     npm install
     ```
-4.  Create a `.env` file and add your `DATABASE_URL` and `JWT_SECRET`.
+4.  Create a `.env` file and add your `DATABASE_URL`, `JWT_SECRET`, and `CRON_SECRET`.
     ```
     DATABASE_URL="your_mongodb_connection_string"
     JWT_SECRET="your_jwt_secret"
+    CRON_SECRET="your_random_cron_secret"
     ```
-5.  Set up the database
+5.  Set up the database and seed the default admin user (`admin@gmail.com` / `admin12345`)
     ```sh
     npx prisma db push
+    npx prisma db seed
     ```
 6.  Start the server
     ```sh
@@ -57,11 +59,16 @@ These instructions will get you a copy of the backend up and running on your loc
 
 ## API Endpoints
 
-The API endpoints are defined in the `routes` directory. Each file in this directory corresponds to a different resource, and defines the API endpoints for that resource.
+The API endpoints are defined in the `routes` directory and mounted in `server.js`:
 
-*   **`authRoutes.js`**: `POST /api/auth/signup`, `POST /api/auth/login`
-*   **`userRoutes.js`**: `GET /api/users`, `GET /api/users/:id`, `PUT /api/users/:id`, `DELETE /api/users/:id`
-*   **`vehicleRoutes.js`**: `GET /api/vehicles`, `GET /api/vehicles/:id`, `POST /api/vehicles`, `PUT /api/vehicles/:id`, `DELETE /api/vehicles/:id`
-*   **`slotRoutes.js`**: `GET /api/slots`, `GET /api/slots/:id`, `POST /api/slots`, `PUT /api/slots/:id`, `DELETE /api/slots/:id`
-*   **`reservationHistoryRoutes.js`**: `GET /api/reservations`, `GET /api/reservations/:id`
-*   **`paymentInvoiceRoutes.js`**: `GET /api/invoices`, `GET /api/invoices/:id`
+*   **`GET /api`**: Health check
+*   **`authRoutes.js`**: `/api/auth` (`POST /api/auth/signup`, `POST /api/auth/login`)
+*   **`userRoutes.js`**: `/api/users`
+*   **`vehicleRoutes.js`**: `/api/vehicles`
+*   **`slotRoutes.js`**: `/api/slots`
+*   **`parkingRoutes.js`**: `/api/parking`
+*   **`reservationHistoryRoutes.js`**: `/api/reservation-history`
+*   **`paymentInvoiceRoutes.js`**: `/api/payment-invoices`
+*   **`feedbackRoutes.js`**: `/api/feedback`
+*   **`shareRoutes.js`**: `/api/share`
+*   **`POST /api/cron/overstay`**: Scheduled overstay violation check (`Bearer <CRON_SECRET>`)

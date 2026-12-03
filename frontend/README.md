@@ -31,11 +31,11 @@ These instructions will get you a copy of the frontend up and running on your lo
 
 1.  Clone the repo
     ```sh
-    git clone https://github.com/your_username_/GetParked.git
+    git clone https://github.com/JrUchsas/CSE470_Project_GetParked.git
     ```
 2.  Navigate to the frontend directory
     ```sh
-    cd GetParked/frontend
+    cd CSE470_Project_GetParked/frontend
     ```
 3.  Install NPM packages
     ```sh
