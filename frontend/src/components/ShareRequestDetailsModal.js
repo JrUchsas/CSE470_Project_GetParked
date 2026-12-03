@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { LuX } from 'react-icons/lu';
 import { acceptShareRequest, rejectShareRequest, sendShareMessage, getShareMessages } from '../services/api';
+import { BayPlate } from './VehicleIcons';
 
 const ShareRequestDetailsModal = ({ request, user, onClose }) => {
   const [messages, setMessages] = useState([]);
@@ -11,9 +13,8 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
   const messagesEndRef = useRef(null);
 
   const isOriginalUser = request.originalUserId === user.id;
-  const isRequester = request.requesterId === user.id;
 
-  const fetchMessages = async () => {
+  const fetchMessages = useCallback(async () => {
     setLoadingMessages(true);
     try {
       const msgs = await getShareMessages(request.id);
@@ -23,16 +24,16 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
     } finally {
       setLoadingMessages(false);
     }
-  };
-
-  useEffect(() => {
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 5000); // Poll for new messages every 5 seconds
-    return () => clearInterval(interval);
   }, [request.id]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    fetchMessages();
+    const interval = setInterval(fetchMessages, 5000);
+    return () => clearInterval(interval);
+  }, [fetchMessages]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSendMessage = async (e) => {
@@ -43,7 +44,7 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
     try {
       await sendShareMessage(request.id, { content: newMessage });
       setNewMessage('');
-      fetchMessages(); // Refresh messages after sending
+      fetchMessages();
     } catch (err) {
       setError('Failed to send message.');
     } finally {
@@ -55,8 +56,7 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
     setActionLoading(true);
     try {
       await acceptShareRequest(request.id);
-      alert('Share request accepted!');
-      onClose(); // Close modal and refresh parent list
+      onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to accept request.');
     } finally {
@@ -68,8 +68,7 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
     setActionLoading(true);
     try {
       await rejectShareRequest(request.id);
-      alert('Share request rejected.');
-      onClose(); // Close modal and refresh parent list
+      onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reject request.');
     } finally {
@@ -85,86 +84,141 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: true
+      hour12: true,
     });
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-      <div className="bg-white p-8 rounded-lg shadow-2xl w-full max-w-2xl m-4 flex flex-col" style={{ maxHeight: '90vh' }}>
-        <h2 className="text-2xl font-bold mb-4 text-gray-800">Share Request Details</h2>
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 text-xl">&times;</button>
+    <div className="slot-modal-overlay" onClick={onClose}>
+      <div className="slot-modal-card" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} className="slot-modal-close" aria-label="Close modal">
+          <LuX size={16} strokeWidth={1.5} />
+        </button>
 
-        {error && <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4">{error}</div>}
-
-        <div className="mb-4 p-4 border rounded-md bg-gray-50">
-          <p><strong>Slot:</strong> {request.slot?.location || 'N/A'}</p>
-          <p><strong>Original User:</strong> {request.originalUser?.name || 'N/A'}</p>
-          <p><strong>Requester:</strong> {request.requester?.name || 'N/A'}</p>
-          <p><strong>Requested Time:</strong> {formatDateTime(request.requestedStartTime)} - {formatDateTime(request.requestedEndTime)}</p>
-          <p><strong>Status:</strong> <span className={`font-semibold ${request.status === 'PENDING' ? 'text-yellow-600' : request.status === 'ACCEPTED' ? 'text-green-600' : 'text-red-600'}`}>{request.status}</span></p>
-          {request.initialMessage && <p><strong>Initial Message:</strong> {request.initialMessage}</p>}
-        </div>
-
-        {/* Chat Section */}
-        <div className="flex-grow overflow-y-auto border rounded-md p-4 mb-4 bg-gray-50" style={{ minHeight: '200px' }}>
-          {loadingMessages ? (
-            <div className="text-center text-gray-500">Loading messages...</div>
-          ) : messages.length === 0 ? (
-            <div className="text-center text-gray-500">No messages yet.</div>
-          ) : (
-            messages.map((msg) => (
-              <div key={msg.id} className={`mb-2 ${msg.senderId === user.id ? 'text-right' : 'text-left'}`}>
-                <span className={`inline-block p-2 rounded-lg ${msg.senderId === user.id ? 'bg-blue-500 text-white' : 'bg-gray-300 text-gray-800'}`}>
-                  <strong>{msg.sender?.name || 'Unknown'}:</strong> {msg.content}
-                </span>
-                <div className="text-xs text-gray-500 mt-1">{formatDateTime(msg.createdAt)}</div>
-              </div>
-            ))
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Message Input */}
-        {(request.status === 'PENDING' || request.status === 'ACCEPTED') && (
-          <form onSubmit={handleSendMessage} className="flex space-x-2 mb-4">
-            <input
-              type="text"
-              value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
-              placeholder="Type your message..."
-              className="flex-grow p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              disabled={sendingMessage}
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-blue-400"
-              disabled={sendingMessage}
-            >
-              {sendingMessage ? 'Sending...' : 'Send'}
-            </button>
-          </form>
-        )}
-
-        {/* Action Buttons (for Original User only) */}
-        {isOriginalUser && request.status === 'PENDING' && (
-          <div className="flex justify-end space-x-4">
-            <button
-              onClick={handleReject}
-              className="px-6 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:bg-red-400"
-              disabled={actionLoading}
-            >
-              {actionLoading ? 'Rejecting...' : 'Reject'}
-            </button>
-            <button
-              onClick={handleAccept}
-              className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-green-400"
-              disabled={actionLoading}
-            >
-              {actionLoading ? 'Accepting...' : 'Accept'}
-            </button>
+        <div className="slot-modal-content">
+          <div className="slot-modal-header">
+            {request.slot?.location && <BayPlate code={request.slot.location} />}
+            <h2 className="slot-modal-title">Share request details</h2>
           </div>
-        )}
+
+          {error && (
+            <div className="modal-notice danger" style={{ marginBottom: 16 }}>
+              {error}
+            </div>
+          )}
+
+          <div className="reservation-info" style={{ marginBottom: 16 }}>
+            <div className="reservation-item">
+              <span className="reservation-label">Original driver</span>
+              <span className="reservation-value">{request.originalUser?.name || 'N/A'}</span>
+            </div>
+            <div className="reservation-item">
+              <span className="reservation-label">Requester</span>
+              <span className="reservation-value">{request.requester?.name || 'N/A'}</span>
+            </div>
+            <div className="reservation-item">
+              <span className="reservation-label">Requested time</span>
+              <span className="reservation-value">
+                {formatDateTime(request.requestedStartTime)} — {formatDateTime(request.requestedEndTime)}
+              </span>
+            </div>
+            <div className="reservation-item">
+              <span className="reservation-label">Status</span>
+              <span className="reservation-value">{request.status}</span>
+            </div>
+            {request.initialMessage && (
+              <div className="reservation-item">
+                <span className="reservation-label">Note</span>
+                <span className="reservation-value">{request.initialMessage}</span>
+              </div>
+            )}
+          </div>
+
+          <div
+            style={{
+              height: 200,
+              overflowY: 'auto',
+              border: '1px solid var(--border-hairline)',
+              borderRadius: 'var(--radius-md)',
+              padding: 12,
+              marginBottom: 12,
+              backgroundColor: 'var(--bg-page)',
+            }}
+          >
+            {loadingMessages ? (
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Loading messages</div>
+            ) : messages.length === 0 ? (
+              <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No messages yet</div>
+            ) : (
+              messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  style={{
+                    marginBottom: 8,
+                    textAlign: msg.senderId === user.id ? 'right' : 'left',
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      padding: '6px 10px',
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: msg.senderId === user.id ? 'var(--accent)' : 'var(--bg-raised)',
+                      color: msg.senderId === user.id ? '#ffffff' : 'var(--text-primary)',
+                      fontSize: '13px',
+                    }}
+                  >
+                    <strong>{msg.sender?.name || 'Unknown'}:</strong> {msg.content}
+                  </span>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                    {formatDateTime(msg.createdAt)}
+                  </div>
+                </div>
+              ))
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {(request.status === 'PENDING' || request.status === 'ACCEPTED') && (
+            <form onSubmit={handleSendMessage} className="flex gap-2" style={{ marginBottom: 16 }}>
+              <input
+                type="text"
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder="Write a message"
+                className="slot-modal-input"
+                disabled={sendingMessage}
+              />
+              <button
+                type="submit"
+                className="slot-modal-btn primary"
+                style={{ flex: '0 0 auto', minWidth: 88 }}
+                disabled={sendingMessage}
+              >
+                {sendingMessage ? 'Sending...' : 'Send'}
+              </button>
+            </form>
+          )}
+
+          {isOriginalUser && request.status === 'PENDING' && (
+            <div className="action-buttons-group">
+              <button
+                onClick={handleAccept}
+                className="slot-modal-btn primary"
+                disabled={actionLoading}
+              >
+                {actionLoading ? 'Accepting...' : 'Accept'}
+              </button>
+              <button
+                onClick={handleReject}
+                className="slot-modal-btn danger"
+                disabled={actionLoading}
+              >
+                {actionLoading ? 'Rejecting...' : 'Reject'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

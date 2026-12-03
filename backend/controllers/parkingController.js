@@ -3,21 +3,123 @@ const prisma = new PrismaClient();
 
 // Helper function to check if current time is within reservation window
 const isTimeWithinReservation = (currentTime, bookingStart, bookingEnd) => {
+  if (!bookingStart || !bookingEnd) return false;
   const now = new Date(currentTime);
   const start = new Date(bookingStart);
   const end = new Date(bookingEnd);
 
-  // Allow check-in 15 minutes before and after the start time
+  // Allow check-in 15 minutes before the start time until bookingEnd
   const allowedStart = new Date(start.getTime() - 15 * 60 * 1000);
   const allowedEnd = new Date(end.getTime());
 
   return now >= allowedStart && now <= allowedEnd;
 };
 
+// Shared helper for fee & violation calculation
+const calculateParkingCharges = (vehicleTypeRaw, checkInTimeRaw, checkOutTime, bookingEndRaw) => {
+  const checkInTime = new Date(checkInTimeRaw);
+  const durationMinutes = Math.max(1, Math.ceil((checkOutTime - checkInTime) / (1000 * 60)));
+
+  let hourlyRate = 0;
+  const vehicleType = (vehicleTypeRaw || '').toLowerCase();
+
+  if (vehicleType === 'car' || vehicleType === 'suv') {
+    hourlyRate = 120;
+  } else if (vehicleType === 'van' || vehicleType === 'minibus') {
+    hourlyRate = 140;
+  } else if (vehicleType === 'bike') {
+    hourlyRate = 100;
+  }
+
+  const ratePerMinute = hourlyRate / 60;
+  const parkingFee = Math.round(ratePerMinute * durationMinutes);
+  const onlineReservationFee = 20;
+  let finalCalculatedFee = parkingFee + onlineReservationFee;
+
+  let violationType = null;
+  let penaltyFee = 0;
+  if (bookingEndRaw) {
+    const bookingEnd = new Date(bookingEndRaw);
+    if (!isNaN(bookingEnd.getTime()) && checkOutTime > bookingEnd) {
+      const overstayMinutes = Math.ceil((checkOutTime - bookingEnd) / (1000 * 60));
+      if (overstayMinutes > 0) {
+        violationType = 'Overstay';
+        penaltyFee = Math.round(overstayMinutes * 1); // 1 Taka per minute
+        finalCalculatedFee += penaltyFee;
+      }
+    }
+  }
+
+  return { durationMinutes, finalCalculatedFee, violationType, penaltyFee };
+};
+
+// Shared helper to finalize a parking session check-out
+const finalizeCheckOutSession = async (parkingSession) => {
+  const checkOutTime = new Date();
+  const {
+    durationMinutes,
+    finalCalculatedFee,
+    violationType,
+    penaltyFee,
+  } = calculateParkingCharges(
+    parkingSession.vehicle.type,
+    parkingSession.checkInTime,
+    checkOutTime,
+    parkingSession.slot.bookingEnd
+  );
+
+  const updatedParkingSession = await prisma.parkingSession.update({
+    where: { id: parkingSession.id },
+    data: {
+      checkOutTime,
+      duration: durationMinutes,
+      fee: finalCalculatedFee,
+    },
+  });
+
+  await prisma.reservationHistory.create({
+    data: {
+      userId: parkingSession.vehicle.ownerId,
+      slotId: parkingSession.slotId,
+      vehicleId: parkingSession.vehicleId,
+      slotLocation: parkingSession.slot.location,
+      vehiclePlate: parkingSession.vehicle.licensePlate,
+      vehicleModel: parkingSession.vehicle.model,
+      vehicleType: parkingSession.vehicle.type,
+      reservedStart: parkingSession.slot.bookingStart || parkingSession.checkInTime,
+      reservedEnd: parkingSession.slot.bookingEnd || checkOutTime,
+      checkInTime: parkingSession.checkInTime,
+      checkOutTime,
+      duration: durationMinutes,
+      fee: finalCalculatedFee,
+      paymentStatus: 'Not Paid',
+      violationType,
+      penaltyFee,
+    },
+  });
+
+  await prisma.slot.update({
+    where: { id: parkingSession.slotId },
+    data: {
+      status: 'Available',
+      reservedBy: null,
+      vehicleId: null,
+      bookingStart: null,
+      bookingEnd: null,
+    },
+  });
+
+  return updatedParkingSession;
+};
+
 // Log check-in
 const checkIn = async (req, res) => {
   const { vehicleId, slotId } = req.body;
   try {
+    if (!vehicleId || !slotId) {
+      return res.status(400).json({ error: 'Vehicle ID and Slot ID are required' });
+    }
+
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: vehicleId },
       include: { owner: true }
@@ -31,7 +133,7 @@ const checkIn = async (req, res) => {
       return res.status(404).json({ error: 'Vehicle or Slot not found' });
     }
 
-    // Check if slot is reserved (new requirement)
+    // Check if slot is reserved
     if (slot.status !== 'Reserved') {
       return res.status(400).json({ error: 'Slot must be reserved before check-in' });
     }
@@ -41,9 +143,13 @@ const checkIn = async (req, res) => {
       return res.status(403).json({ error: 'Slot is not reserved by this vehicle owner' });
     }
 
-    // Check if the reserved vehicle matches the check-in vehicle
-    if (slot.vehicleId !== vehicleId) {
+    // Check if the reserved vehicle matches the check-in vehicle (if a vehicle was assigned)
+    if (slot.vehicleId && slot.vehicleId !== vehicleId) {
       return res.status(400).json({ error: 'Vehicle does not match the reservation' });
+    }
+
+    if (slot.type && vehicle.type && slot.type.toLowerCase() !== vehicle.type.toLowerCase()) {
+      return res.status(400).json({ error: 'Vehicle type does not match slot type' });
     }
 
     // Validate reservation time
@@ -65,10 +171,11 @@ const checkIn = async (req, res) => {
     });
 
     // Update slot status to Occupied while preserving reservation details
-    const updatedSlot = await prisma.slot.update({
+    await prisma.slot.update({
       where: { id: slotId },
       data: {
-        status: 'Occupied'
+        status: 'Occupied',
+        vehicleId,
       },
     });
 
@@ -96,91 +203,11 @@ const checkOut = async (req, res) => {
       return res.status(404).json({ error: 'Parking session not found' });
     }
 
-    const checkOutTime = new Date();
-    const checkInTime = new Date(parkingSession.checkInTime);
-    const durationMinutes = Math.ceil((checkOutTime - checkInTime) / (1000 * 60)); // Duration in minutes
-
-    // Define hourly rates based on vehicle type
-    let ratePerMinute = 0;
-    const vehicleType = parkingSession.vehicle.type.toLowerCase(); // Ensure type is lowercase for comparison
-
-    if (vehicleType === 'car' || vehicleType === 'suv') {
-      ratePerMinute = 120 / 60; // 2 Taka per minute
-    } else if (vehicleType === 'van' || vehicleType === 'minibus') {
-      ratePerMinute = 140 / 60; // 2.333... Taka per minute (140 taka/hour)
-    } else if (vehicleType === 'bike') {
-      ratePerMinute = 100 / 60; // 1.666... Taka per minute
-    } else {
-      // Default or error handling for unknown vehicle types
-      ratePerMinute = 0; // Or throw an error
+    if (parkingSession.checkOutTime) {
+      return res.status(400).json({ error: 'Parking session already checked out' });
     }
 
-    const onlineReservationFee = 20;
-    let calculatedFee = (ratePerMinute * durationMinutes) + onlineReservationFee;
-
-    // Round to nearest integer since database expects Int
-    let finalCalculatedFee = Math.round(calculatedFee);
-
-    // Violation detection
-    let violationType = null;
-    let penaltyFee = 0;
-    const bookingEnd = new Date(parkingSession.slot.bookingEnd);
-
-    if (checkOutTime > bookingEnd) {
-      const overstayMinutes = Math.ceil((checkOutTime - bookingEnd) / (1000 * 60));
-      if (overstayMinutes > 0) {
-        violationType = 'Overstay';
-        const penaltyRatePerMinute = 1; // 1 Taka per minute for violation
-        const penalty = penaltyRatePerMinute * overstayMinutes;
-        penaltyFee = Math.round(penalty);
-        finalCalculatedFee += penaltyFee;
-      }
-    }
-
-    // Update the parking session with check-out details
-    const updatedParkingSession = await prisma.parkingSession.update({
-      where: { id },
-      data: {
-        checkOutTime,
-        duration: durationMinutes, // Store duration in minutes
-        fee: finalCalculatedFee, // Store the calculated fee
-      },
-    });
-
-    // Create reservation history entry
-    await prisma.reservationHistory.create({
-      data: {
-        userId: parkingSession.vehicle.ownerId,
-        slotId: parkingSession.slotId,
-        vehicleId: parkingSession.vehicleId,
-        slotLocation: parkingSession.slot.location,
-        vehiclePlate: parkingSession.vehicle.licensePlate,
-        vehicleModel: parkingSession.vehicle.model,
-        vehicleType: parkingSession.vehicle.type,
-        reservedStart: parkingSession.slot.bookingStart,
-        reservedEnd: parkingSession.slot.bookingEnd,
-        checkInTime: parkingSession.checkInTime,
-        checkOutTime: checkOutTime,
-        duration: durationMinutes, // Store duration in minutes
-        fee: finalCalculatedFee, // Store the calculated fee
-        paymentStatus: "Not Paid", // Default status
-        violationType: violationType,
-        penaltyFee: penaltyFee,
-      },
-    });
-
-    // Update slot status to Available and clear reservation details
-    await prisma.slot.update({
-      where: { id: parkingSession.slotId },
-      data: {
-        status: 'Available',
-        reservedBy: null,
-        vehicleId: null,
-        bookingStart: null,
-        bookingEnd: null,
-      },
-    });
-
+    const updatedParkingSession = await finalizeCheckOutSession(parkingSession);
     res.json(updatedParkingSession);
   } catch (error) {
     res.status(500).json({ error: 'Failed to check-out' });
@@ -309,91 +336,7 @@ const checkOutBySlot = async (req, res) => {
       });
     }
 
-    const checkOutTime = new Date();
-    const checkInTime = new Date(parkingSession.checkInTime);
-    const durationMinutes = Math.ceil((checkOutTime - checkInTime) / (1000 * 60)); // Duration in minutes
-
-    // Define hourly rates based on vehicle type
-    let ratePerMinute = 0;
-    const vehicleType = parkingSession.vehicle.type.toLowerCase(); // Ensure type is lowercase for comparison
-
-    if (vehicleType === 'car' || vehicleType === 'suv') {
-      ratePerMinute = 120 / 60; // 2 Taka per minute
-    } else if (vehicleType === 'van' || vehicleType === 'minibus') {
-      ratePerMinute = 140 / 60; // 2.333... Taka per minute (140 taka/hour)
-    } else if (vehicleType === 'bike') {
-      ratePerMinute = 100 / 60; // 1.666... Taka per minute
-    } else {
-      // Default or error handling for unknown vehicle types
-      ratePerMinute = 0; // Or throw an error
-    }
-
-    const onlineReservationFee = 20;
-    let calculatedFee = (ratePerMinute * durationMinutes) + onlineReservationFee;
-
-    // Round to nearest integer since database expects Int
-    let finalCalculatedFee = Math.round(calculatedFee);
-
-    // Violation detection
-    let violationType = null;
-    let penaltyFee = 0;
-    const bookingEnd = new Date(parkingSession.slot.bookingEnd);
-
-    if (checkOutTime > bookingEnd) {
-      const overstayMinutes = Math.ceil((checkOutTime - bookingEnd) / (1000 * 60));
-      if (overstayMinutes > 0) {
-        violationType = 'Overstay';
-        const penaltyRatePerMinute = 1; // 1 Taka per minute for violation
-        const penalty = penaltyRatePerMinute * overstayMinutes;
-        penaltyFee = Math.round(penalty);
-        finalCalculatedFee += penaltyFee;
-      }
-    }
-
-    // Update the parking session with check-out details
-    const updatedParkingSession = await prisma.parkingSession.update({
-      where: { id: parkingSession.id },
-      data: {
-        checkOutTime,
-        duration: durationMinutes,
-        fee: finalCalculatedFee,
-      },
-    });
-
-    // Create reservation history entry
-    await prisma.reservationHistory.create({
-      data: {
-        userId: parkingSession.vehicle.ownerId,
-        slotId: parkingSession.slotId,
-        vehicleId: parkingSession.vehicleId,
-        slotLocation: parkingSession.slot.location,
-        vehiclePlate: parkingSession.vehicle.licensePlate,
-        vehicleModel: parkingSession.vehicle.model,
-        vehicleType: parkingSession.vehicle.type,
-        reservedStart: parkingSession.slot.bookingStart,
-        reservedEnd: parkingSession.slot.bookingEnd,
-        checkInTime: parkingSession.checkInTime,
-        checkOutTime: checkOutTime,
-        duration: durationMinutes,
-        fee: finalCalculatedFee,
-        paymentStatus: "Not Paid",
-        violationType: violationType,
-        penaltyFee: penaltyFee,
-      },
-    });
-
-    // Update slot status to Available and clear reservation details
-    await prisma.slot.update({
-      where: { id: parkingSession.slotId },
-      data: {
-        status: 'Available',
-        reservedBy: null,
-        vehicleId: null,
-        bookingStart: null,
-        bookingEnd: null,
-      },
-    });
-
+    const updatedParkingSession = await finalizeCheckOutSession(parkingSession);
     res.json(updatedParkingSession);
   } catch (error) {
     res.status(500).json({ error: 'Failed to check-out', details: error.message });
@@ -499,4 +442,5 @@ module.exports = {
   getParkingSessionsByUser,
   getAllParkingSessions,
   repairSlotStatuses,
+  calculateParkingCharges,
 };

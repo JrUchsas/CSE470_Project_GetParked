@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { format } from 'date-fns';
-import { acceptShareRequest, rejectShareRequest } from '../services/api'; // Assuming these exist
+import { LuShare2, LuX } from 'react-icons/lu';
+import {
+  acceptShareRequestAndCancelMyReservation,
+  acceptShareRequestAndEditMyReservation,
+  rejectShareRequest,
+} from '../services/api';
+import { BayPlate, formatVehicleType } from './VehicleIcons';
 
 const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) => {
   const [loading, setLoading] = useState(false);
@@ -9,22 +15,11 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
   const [rejectionMessage, setRejectionMessage] = useState('');
   const [showAcceptOptions, setShowAcceptOptions] = useState(false);
 
-  const handleAcceptClick = () => {
-    setShowAcceptOptions(true);
-  };
-
-  const handleRejectClick = () => {
-    setShowRejectConfirmation(true);
-  };
-
   const handleAcceptAndCancelMyReservation = async () => {
     setLoading(true);
     setError('');
     try {
-      // Call backend API to accept and cancel user's reservation
-      // This API call needs to be implemented in the backend
-      // await acceptShareRequestAndCancelMyReservation(request.id);
-      await acceptShareRequest(request.id); // For now, just accept
+      await acceptShareRequestAndCancelMyReservation(request.id);
       onUpdateRequests();
       onClose();
     } catch (err) {
@@ -38,10 +33,7 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
     setLoading(true);
     setError('');
     try {
-      // Call backend API to accept and edit user's reservation
-      // This API call needs to be implemented in the backend
-      // await acceptShareRequestAndEditMyReservation(request.id);
-      await acceptShareRequest(request.id); // For now, just accept
+      await acceptShareRequestAndEditMyReservation(request.id);
       onUpdateRequests();
       onClose();
     } catch (err) {
@@ -55,8 +47,8 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
     setLoading(true);
     setError('');
     try {
-      await rejectShareRequest(request.id, { message: rejectionMessage }); // Send message with rejection
-      onUpdateRequests(); // Notify parent to refresh requests
+      await rejectShareRequest(request.id, { message: rejectionMessage });
+      onUpdateRequests();
       onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reject request.');
@@ -66,7 +58,7 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
   };
 
   return (
-    <div className="slot-modal-overlay" onClick={onClose}>
+    <div className="slot-modal-overlay" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       {request ? (
         <div className="slot-modal-card" onClick={(e) => e.stopPropagation()}>
           <button
@@ -74,57 +66,64 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
             className="slot-modal-close"
             aria-label="Close modal"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
+            <LuX size={16} strokeWidth={1.5} />
           </button>
 
           <div className="slot-modal-content">
             <div className="slot-modal-header">
-              <h2 className="slot-modal-title">Share Request Received!</h2>
-              <p className="slot-modal-subtitle">A user wants to share a slot with you.</p>
+              <div className="slot-location-container">
+                <div className="slot-modal-icon-wrapper">
+                  <LuShare2 size={16} strokeWidth={1.5} />
+                </div>
+                {request.slot?.location && <BayPlate code={request.slot.location} />}
+              </div>
+              <h2 className="slot-modal-title">Share request</h2>
+              <p className="slot-modal-subtitle">
+                Another driver requested to share your reserved bay
+              </p>
             </div>
 
-            {error && (
-              <p className="text-danger" style={{ marginBottom: '1rem' }}>{error}</p>
-            )}
+            {error && <p className="text-danger" style={{ marginBottom: 12 }}>{error}</p>}
 
             {!showRejectConfirmation && !showAcceptOptions ? (
               <>
-                <div className="form-group">
-                  <p className="slot-modal-label">
-                    From: <span className="font-semibold">{request.requester?.name || 'Unknown User'}</span>
-                  </p>
-                  <p className="slot-modal-label">
-                    For Slot: <span className="font-semibold">{request.slot?.location || 'N/A'}</span> ({request.slot?.type ? request.slot.type.charAt(0).toUpperCase() + request.slot.type.slice(1) : 'N/A'})
-                  </p>
-                  <p className="slot-modal-label">
-                    Requested Time: <span className="font-semibold">
-                      {format(new Date(request.requestedStartTime), 'MMM dd, yyyy hh:mm a')} -{' '}
+                <div className="reservation-info">
+                  <div className="reservation-item">
+                    <span className="reservation-label">From</span>
+                    <span className="reservation-value">{request.requester?.name || 'Unknown driver'}</span>
+                  </div>
+                  <div className="reservation-item">
+                    <span className="reservation-label">Vehicle type</span>
+                    <span className="reservation-value">{formatVehicleType(request.slot?.type)}</span>
+                  </div>
+                  <div className="reservation-item">
+                    <span className="reservation-label">Requested time</span>
+                    <span className="reservation-value">
+                      {format(new Date(request.requestedStartTime), 'MMM dd, hh:mm a')} —{' '}
                       {format(new Date(request.requestedEndTime), 'hh:mm a')}
                     </span>
-                  </p>
-                  <p className="slot-modal-label">
-                    Message: <span className="font-semibold">{request.initialMessage || 'No message provided.'}</span>
-                  </p>
+                  </div>
+                  <div className="reservation-item">
+                    <span className="reservation-label">Message</span>
+                    <span className="reservation-value">{request.initialMessage || 'None'}</span>
+                  </div>
                 </div>
 
                 <div className="slot-modal-actions">
                   <div className="action-buttons-group">
                     <button
-                      onClick={handleAcceptClick}
-                      className="slot-modal-btn success"
+                      onClick={() => setShowAcceptOptions(true)}
+                      className="slot-modal-btn primary"
                       disabled={loading}
                     >
-                      {loading ? 'Processing...' : 'Accept'}
+                      Accept
                     </button>
                     <button
-                      onClick={handleRejectClick}
+                      onClick={() => setShowRejectConfirmation(true)}
                       className="slot-modal-btn danger"
                       disabled={loading}
                     >
-                      {loading ? 'Processing...' : 'Reject'}
+                      Reject
                     </button>
                   </div>
                 </div>
@@ -132,15 +131,17 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
             ) : showRejectConfirmation ? (
               <>
                 <div className="form-group">
-                  <label htmlFor="rejectionMessage" className="slot-modal-label">Reason for Rejection (Optional):</label>
+                  <label htmlFor="rejectionMessage" className="slot-modal-label">
+                    Reason for rejection (optional)
+                  </label>
                   <textarea
                     id="rejectionMessage"
                     rows="3"
                     className="slot-modal-input"
                     value={rejectionMessage}
                     onChange={(e) => setRejectionMessage(e.target.value)}
-                    placeholder="e.g., Not available at that time, slot already in use."
-                  ></textarea>
+                    placeholder="Not available during that window"
+                  />
                 </div>
                 <div className="slot-modal-actions">
                   <div className="action-buttons-group">
@@ -149,43 +150,11 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
                       className="slot-modal-btn danger"
                       disabled={loading}
                     >
-                      {loading ? 'Sending...' : 'Confirm Reject'}
+                      {loading ? 'Sending...' : 'Confirm reject'}
                     </button>
                     <button
                       onClick={() => setShowRejectConfirmation(false)}
-                      className="slot-modal-btn disabled"
-                      disabled={loading}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              // showAcceptOptions is true
-              <>
-                <div className="form-group">
-                  <p className="slot-modal-label">How would you like to proceed?</p>
-                </div>
-                <div className="slot-modal-actions">
-                  <div className="action-buttons-group">
-                    <button
-                      onClick={handleAcceptAndCancelMyReservation}
-                      className="slot-modal-btn primary"
-                      disabled={loading}
-                    >
-                      {loading ? 'Processing...' : 'Cancel My Reservation & Accept'}
-                    </button>
-                    <button
-                      onClick={handleAcceptAndEditMyReservation}
-                      className="slot-modal-btn primary"
-                      disabled={loading}
-                    >
-                      {loading ? 'Processing...' : 'Edit My Reservation & Accept'}
-                    </button>
-                    <button
-                      onClick={() => setShowAcceptOptions(false)}
-                      className="slot-modal-btn disabled"
+                      className="slot-modal-btn secondary"
                       disabled={loading}
                     >
                       Back
@@ -193,11 +162,40 @@ const ShareRequestNotificationModal = ({ request, onClose, onUpdateRequests }) =
                   </div>
                 </div>
               </>
+            ) : (
+              <>
+                <div className="form-group">
+                  <p className="slot-modal-subtitle">Choose how to handle your existing reservation</p>
+                </div>
+                <div className="slot-modal-actions">
+                  <button
+                    onClick={handleAcceptAndCancelMyReservation}
+                    className="slot-modal-btn primary"
+                    disabled={loading}
+                  >
+                    {loading ? 'Processing...' : 'Cancel my reservation & accept'}
+                  </button>
+                  <button
+                    onClick={handleAcceptAndEditMyReservation}
+                    className="slot-modal-btn secondary"
+                    disabled={loading}
+                  >
+                    {loading ? 'Processing...' : 'Adjust reservation & accept'}
+                  </button>
+                  <button
+                    onClick={() => setShowAcceptOptions(false)}
+                    className="slot-modal-btn secondary"
+                    disabled={loading}
+                  >
+                    Back
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
       ) : (
-        <p>Loading share request details...</p>
+        <p>Loading share request details</p>
       )}
     </div>
   );

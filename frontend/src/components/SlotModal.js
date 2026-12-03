@@ -1,46 +1,32 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getVehiclesByOwner, getRelevantPendingShareRequest } from '../services/api';
+import { LuCar, LuClock, LuX } from 'react-icons/lu';
+import { getRelevantPendingShareRequest } from '../services/api';
 import ErrorModal from './ErrorModal';
 import ShareRequestNotificationModal from './ShareRequestNotificationModal';
-import { getVehicleIcon, formatVehicleType } from './VehicleIcons';
+import { getVehicleIcon, formatVehicleType, BayPlate } from './VehicleIcons';
 import DateTimePicker from './DateTimePicker';
 import '../styles/custom-slotmodal.css';
 
-// Other icon components
-const SteeringWheelIcon = () => (
-  <svg className="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ fontSize: '24px' }}>
-    <circle cx="12" cy="12" r="9"/>
-    <circle cx="12" cy="12" r="3"/>
-    <line x1="12" y1="3" x2="12" y2="9"/>
-    <line x1="12" y1="15" x2="12" y2="21"/>
-    <line x1="3" y1="12" x2="9" y2="12"/>
-    <line x1="15" y1="12" x2="21" y2="12"/>
-  </svg>
-);
-
-const ClockIcon = () => (
-  <svg className="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <circle cx="12" cy="12" r="10"/>
-    <polyline points="12,6 12,12 16,14"/>
-  </svg>
-);
-
-
-
-
-
-const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onCheckIn, actionLoading, onShareRequestClick, pendingShareRequests, onViewShareRequestNotification }) => {
+const SlotModal = ({
+  slot,
+  user,
+  userVehicles,
+  onClose,
+  onReserve,
+  onCancel,
+  onCheckIn,
+  actionLoading,
+  onShareRequestClick,
+}) => {
   const isReserved = slot.status === 'Reserved';
   const isReservedByUser = user && slot.user && slot.user.id === user.id;
   const isAdmin = user && user.role === 'admin';
 
   const [error, setError] = useState('');
-  const [bookingStart, setBookingStart] = useState("");
-  const [bookingEnd, setBookingEnd] = useState("");
-  
+  const [bookingStart, setBookingStart] = useState('');
+  const [bookingEnd, setBookingEnd] = useState('');
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
 
-  // Add this useEffect to set the default selected vehicle
   useEffect(() => {
     if (userVehicles && userVehicles.length > 0 && !selectedVehicleId) {
       setSelectedVehicleId(userVehicles[0].id);
@@ -48,17 +34,16 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
   }, [userVehicles, selectedVehicleId]);
 
   const [relevantPendingShareRequest, setRelevantPendingShareRequest] = useState(null);
-  const [showShareRequestNotification, setShowShareRequestNotification] = useState(false); // Added this line
+  const [showShareRequestNotification, setShowShareRequestNotification] = useState(false);
 
   const fetchRelevantPendingShareRequest = useCallback(async () => {
     if (slot?.id && user?.id) {
       try {
         const response = await getRelevantPendingShareRequest(slot.id);
-        setRelevantPendingShareRequest(response.data);
-      } catch (error) {
+        setRelevantPendingShareRequest(response);
+      } catch (err) {
         setRelevantPendingShareRequest(null);
       }
-    } else {
     }
   }, [slot?.id, user?.id]);
 
@@ -67,23 +52,34 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
   }, [fetchRelevantPendingShareRequest]);
 
   const handleReserveClick = () => {
-
-    const selectedVehicle = userVehicles.find(v => v.id === selectedVehicleId);
+    const selectedVehicle = userVehicles.find((v) => v.id === selectedVehicleId);
 
     if (!selectedVehicle) {
       setError('Please select a vehicle.');
       return;
     }
 
-    // Type validation
     if (selectedVehicle.type !== slot.type) {
-            setError(`This slot is for a ${formatVehicleType(slot.type)}.`
-        + ` Please select a ${formatVehicleType(slot.type)} vehicle to reserve this slot.`);
+      setError(
+        `This bay is reserved for a ${formatVehicleType(slot.type)}. Select a matching ${formatVehicleType(slot.type)} vehicle.`
+      );
+      return;
+    }
+
+    if (!bookingStart || !bookingEnd) {
+      setError('Please select both start and end times.');
+      return;
+    }
+
+    if (new Date(bookingEnd) <= new Date(bookingStart)) {
+      setError('End time must be after start time.');
       return;
     }
 
     onReserve(slot, bookingStart, bookingEnd, selectedVehicleId);
   };
+
+  const selectedVehicle = userVehicles.find((v) => v.id === selectedVehicleId);
 
   return (
     <div className="slot-modal-overlay" onClick={onClose}>
@@ -93,44 +89,31 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
           className="slot-modal-close"
           aria-label="Close modal"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <LuX size={16} strokeWidth={1.5} />
         </button>
 
         <div className="slot-modal-content">
-          {/* Header Section */}
           <div className="slot-modal-header">
-            <div className="slot-modal-icon-wrapper">
-              <SteeringWheelIcon />
-            </div>
             <div className="slot-location-container">
-              <div className="slot-location-with-icon">
-                <span className="parking-p-icon">P</span>
-                <h3 className="slot-modal-title">{slot.location}</h3>
-              </div>
+              <BayPlate code={slot.location} status={slot.status} />
+              <span className={`slot-status-badge ${isReserved ? 'reserved' : 'available'}`}>
+                {isReserved ? 'Reserved' : 'Available'}
+              </span>
             </div>
+            <h3 className="slot-modal-title">
+              {formatVehicleType(slot.type)} bay
+            </h3>
             <p className="slot-modal-subtitle">
-              {formatVehicleType(slot.type)} Parking Slot
+              {isReserved ? 'Active reservation details' : 'Select a vehicle and time window'}
             </p>
-            <div className={`slot-status-badge ${isReserved ? 'reserved' : 'available'}`}>
-              {isReserved ? 'Reserved' : 'Available'}
-            </div>
           </div>
 
-          {/* Reservation Form */}
           {!isReserved && (
             <div className="slot-modal-form">
               <div className="form-group">
                 <label className="slot-modal-label">
-                  <span style={{ marginRight: '0.5rem' }}>
-                    {(() => {
-                      const selectedVehicle = userVehicles.find(v => v.id === selectedVehicleId);
-                      return getVehicleIcon(selectedVehicle?.type || 'car', 'slot-card-icon');
-                    })()}
-                  </span>
-                  Choose Vehicle
+                  {getVehicleIcon(selectedVehicle?.type || slot.type || 'car')}
+                  <span>Vehicle</span>
                 </label>
                 <select
                   className="slot-modal-input"
@@ -141,7 +124,7 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                   {userVehicles && userVehicles.length > 0 ? (
                     userVehicles.map((vehicle) => (
                       <option key={vehicle.id} value={vehicle.id}>
-                        {vehicle.licensePlate} ({vehicle.model} - {formatVehicleType(vehicle.type)})
+                        {vehicle.licensePlate} ({vehicle.model} — {formatVehicleType(vehicle.type)})
                       </option>
                     ))
                   ) : (
@@ -154,8 +137,8 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                 <DateTimePicker
                   value={bookingStart}
                   onChange={setBookingStart}
-                  label="Start Time"
-                  icon={<ClockIcon />}
+                  label="Start time"
+                  icon={<LuClock size={16} strokeWidth={1.5} />}
                   minDateTime={new Date().toISOString()}
                   placeholder="Select start date and time"
                 />
@@ -165,33 +148,33 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                 <DateTimePicker
                   value={bookingEnd}
                   onChange={setBookingEnd}
-                  label="End Time"
-                  icon={<ClockIcon />}
+                  label="End time"
+                  icon={<LuClock size={16} strokeWidth={1.5} />}
                   minDateTime={bookingStart || new Date().toISOString()}
                   placeholder="Select end date and time"
                 />
               </div>
             </div>
           )}
-          {/* Reservation Details */}
+
           {isReserved && (
             <div className="slot-modal-details">
               <div className="reservation-info">
-                <h4 className="reservation-title">Reservation Details</h4>
+                <h4 className="reservation-title">Reservation details</h4>
                 <div className="reservation-item">
-                  <span className="reservation-label">Reserved by:</span>
+                  <span className="reservation-label">Reserved by</span>
                   <span className="reservation-value">{slot.user?.name || 'Unknown'}</span>
                 </div>
                 {slot.bookingStart && slot.bookingEnd && (
                   <>
                     <div className="reservation-item">
-                      <span className="reservation-label">Start:</span>
+                      <span className="reservation-label">Start</span>
                       <span className="reservation-value">
                         {new Date(slot.bookingStart).toLocaleString()}
                       </span>
                     </div>
                     <div className="reservation-item">
-                      <span className="reservation-label">End:</span>
+                      <span className="reservation-label">End</span>
                       <span className="reservation-value">
                         {new Date(slot.bookingEnd).toLocaleString()}
                       </span>
@@ -202,7 +185,6 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
             </div>
           )}
 
-          {/* Action Buttons */}
           <div className="slot-modal-actions">
             {!isReserved && (
               <button
@@ -213,10 +195,10 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                 {actionLoading ? (
                   <>
                     <div className="loading-spinner"></div>
-                    Reserving...
+                    <span>Reserving...</span>
                   </>
                 ) : (
-                  'Reserve Slot'
+                  'Reserve bay'
                 )}
               </button>
             )}
@@ -233,10 +215,10 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                       {actionLoading ? (
                         <>
                           <div className="loading-spinner"></div>
-                          Checking In...
+                          <span>Checking in...</span>
                         </>
                       ) : (
-                        'Check In'
+                        'Check in'
                       )}
                     </button>
                     <button
@@ -247,19 +229,18 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                       {actionLoading ? (
                         <>
                           <div className="loading-spinner"></div>
-                          Cancelling...
+                          <span>Cancelling...</span>
                         </>
                       ) : (
-                        'Cancel Reservation'
+                        'Cancel reservation'
                       )}
                     </button>
-                    {/* New button for viewing share request notification */}
                     {relevantPendingShareRequest && (
                       <button
-                        onClick={() => setShowShareRequestNotification(true)} // Modified this line
+                        onClick={() => setShowShareRequestNotification(true)}
                         className="slot-modal-btn primary"
                       >
-                        View Share Request
+                        View share request
                       </button>
                     )}
                   </>
@@ -273,10 +254,10 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
                     {actionLoading ? (
                       <>
                         <div className="loading-spinner"></div>
-                        Cancelling...
+                        <span>Cancelling...</span>
                       </>
                     ) : (
-                      'Cancel Reservation'
+                      'Cancel reservation'
                     )}
                   </button>
                 )}
@@ -285,16 +266,17 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
 
             {isReserved && !isReservedByUser && !isAdmin && (
               <>
-                {userVehicles && userVehicles.some(v => v.type === slot.type) ? (
+                {userVehicles && userVehicles.some((v) => v.type === slot.type) ? (
                   <button
                     onClick={() => onShareRequestClick(slot)}
-                    className="slot-modal-btn primary" // Use a primary style for share request
+                    className="slot-modal-btn primary"
                   >
-                    Send Share Request
+                    <LuCar size={15} strokeWidth={1.5} />
+                    <span>Request share</span>
                   </button>
                 ) : (
                   <button className="slot-modal-btn disabled" disabled>
-                    Slot Reserved (Vehicle Mismatch)
+                    Vehicle type mismatch
                   </button>
                 )}
               </>
@@ -302,19 +284,20 @@ const SlotModal = ({ slot, user, userVehicles, onClose, onReserve, onCancel, onC
           </div>
         </div>
       </div>
+
       {error && (
         <ErrorModal
           errorMessage={error}
           onClose={() => setError('')}
         />
       )}
-      {isReservedByUser && slot && showShareRequestNotification && relevantPendingShareRequest && ( // Added relevantPendingShareRequest and showShareRequestNotification
+
+      {isReservedByUser && slot && showShareRequestNotification && relevantPendingShareRequest && (
         <ShareRequestNotificationModal
-          show={showShareRequestNotification} // Modified this line
           request={relevantPendingShareRequest}
           onClose={() => {
             setShowShareRequestNotification(false);
-            setRelevantPendingShareRequest(null); // Keep this to clear the request from state
+            setRelevantPendingShareRequest(null);
           }}
           onUpdateRequests={fetchRelevantPendingShareRequest}
         />

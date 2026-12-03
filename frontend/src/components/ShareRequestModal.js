@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { LuShare2, LuClock, LuX } from 'react-icons/lu';
 import DateTimePicker from './DateTimePicker';
 import { createShareRequest } from '../services/api';
+import { BayPlate } from './VehicleIcons';
 
-const ShareRequestModal = ({ slot, requesterId, originalUserId, onClose }) => {
-  const navigate = useNavigate();
-  const [startTime, setStartTime] = useState(null);
-  const [endTime, setEndTime] = useState(null);
+const ShareRequestModal = ({ slot, originalUserId, onClose }) => {
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -19,7 +19,7 @@ const ShareRequestModal = ({ slot, requesterId, originalUserId, onClose }) => {
       return;
     }
 
-    if (startTime >= endTime) {
+    if (new Date(startTime) >= new Date(endTime)) {
       setError('End time must be after start time.');
       return;
     }
@@ -34,81 +34,77 @@ const ShareRequestModal = ({ slot, requesterId, originalUserId, onClose }) => {
       };
       await createShareRequest(shareRequestData);
       onClose();
-      // Optionally, navigate to a success page or show a success message
     } catch (err) {
-      setError('Failed to send share request. Please try again.');
+      setError(err.response?.data?.message || 'Failed to send share request. Please try again.');
     }
   };
 
   return (
     <div className="slot-modal-overlay" onClick={onClose}>
       <div className="slot-modal-card" onClick={(e) => e.stopPropagation()}>
-        <button
-          onClick={onClose}
-          className="slot-modal-close"
-          aria-label="Close modal"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+        <button onClick={onClose} className="slot-modal-close" aria-label="Close modal">
+          <LuX size={16} strokeWidth={1.5} />
         </button>
 
         <div className="slot-modal-content">
           <div className="slot-modal-header">
-            <h3 className="slot-modal-title">Send Share Request</h3>
-            <p className="slot-modal-subtitle">Requesting to share slot: <span className="font-semibold">{slot.location}</span></p>
+            <div className="slot-location-container">
+              <div className="slot-modal-icon-wrapper">
+                <LuShare2 size={16} strokeWidth={1.5} />
+              </div>
+              <BayPlate code={slot.location} status={slot.status} />
+            </div>
+            <h3 className="slot-modal-title">Request bay share</h3>
+            <p className="slot-modal-subtitle">
+              Propose a time window to take over this reserved bay
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="slot-modal-form">
-            {error && <p className="text-danger" style={{ marginBottom: '1rem' }}>{error}</p>}
+            {error && <p className="text-danger">{error}</p>}
 
             <div className="form-group">
-              <label htmlFor="startTime" className="slot-modal-label">Start Time:</label>
               <DateTimePicker
-                selected={startTime}
-                onChange={(date) => setStartTime(date)}
-                showTimeSelect
-                dateFormat="Pp"
-                id="startTime"
-                className="slot-modal-input"
+                value={startTime}
+                onChange={setStartTime}
+                label="Start time"
+                icon={<LuClock size={16} strokeWidth={1.5} />}
+                minDateTime={new Date().toISOString()}
+                placeholder="Select start date and time"
               />
             </div>
+
             <div className="form-group">
-              <label htmlFor="endTime" className="slot-modal-label">End Time:</label>
               <DateTimePicker
-                selected={endTime}
-                onChange={(date) => setEndTime(date)}
-                showTimeSelect
-                dateFormat="Pp"
-                id="endTime"
-                className="slot-modal-input"
+                value={endTime}
+                onChange={setEndTime}
+                label="End time"
+                icon={<LuClock size={16} strokeWidth={1.5} />}
+                minDateTime={startTime || new Date().toISOString()}
+                placeholder="Select end date and time"
               />
             </div>
+
             <div className="form-group">
-              <label htmlFor="message" className="slot-modal-label">Message (Optional):</label>
+              <label htmlFor="message" className="slot-modal-label">
+                Note to driver (optional)
+              </label>
               <textarea
                 id="message"
                 rows="3"
                 className="slot-modal-input"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-              ></textarea>
+                placeholder="Add context for your share request"
+              />
             </div>
 
             <div className="slot-modal-actions">
               <div className="action-buttons-group">
-                <button
-                  type="submit"
-                  className="slot-modal-btn primary"
-                >
-                  Send Request
+                <button type="submit" className="slot-modal-btn primary">
+                  Send request
                 </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="slot-modal-btn disabled"
-                >
+                <button type="button" onClick={onClose} className="slot-modal-btn secondary">
                   Cancel
                 </button>
               </div>

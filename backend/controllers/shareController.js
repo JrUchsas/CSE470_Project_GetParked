@@ -14,6 +14,10 @@ const createShareRequest = async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields for share request.' });
     }
 
+    if (new Date(requestedStartTime) >= new Date(requestedEndTime)) {
+      return res.status(400).json({ message: 'Requested end time must be after start time.' });
+    }
+
     // Ensure the slot exists and is reserved by the original user
     const slot = await prisma.slot.findUnique({
       where: { id: slotId },
@@ -91,44 +95,65 @@ const getShareRequestsForUser = async (req, res) => {
   }
 };
 
+// Shared helper to accept a share request and update the slot reservation
+const acceptAndTransferSlot = async (id, userId) => {
+  const shareRequest = await prisma.shareRequest.findUnique({
+    where: { id },
+    include: { slot: true },
+  });
+
+  if (!shareRequest) {
+    return { status: 404, error: 'Share request not found.' };
+  }
+
+  if (shareRequest.originalUserId !== userId) {
+    return { status: 403, error: 'Not authorized to accept this request.' };
+  }
+
+  if (shareRequest.status !== 'PENDING') {
+    return { status: 400, error: 'Request is not pending.' };
+  }
+
+  // Find a matching vehicle owned by the requester for this slot type
+  const matchingVehicle = await prisma.vehicle.findFirst({
+    where: {
+      ownerId: shareRequest.requesterId,
+      ...(shareRequest.slot?.type ? { type: shareRequest.slot.type } : {}),
+    },
+  });
+
+  await prisma.slot.update({
+    where: { id: shareRequest.slotId },
+    data: {
+      status: 'Reserved',
+      reservedBy: shareRequest.requesterId,
+      vehicleId: matchingVehicle ? matchingVehicle.id : null,
+      bookingStart: shareRequest.requestedStartTime,
+      bookingEnd: shareRequest.requestedEndTime,
+    },
+  });
+
+  const updatedRequest = await prisma.shareRequest.update({
+    where: { id },
+    data: { status: 'ACCEPTED' },
+  });
+
+  return { status: 200, updatedRequest };
+};
+
 // @desc    Accept a share request
 // @route   PUT /api/share/requests/:id/accept
 // @access  Private (Original User Only)
 const acceptShareRequest = async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id; // User accepting the request
+  const userId = req.user.id;
 
   try {
-    const shareRequest = await prisma.shareRequest.findUnique({
-      where: { id },
-    });
-
-    if (!shareRequest) {
-      return res.status(404).json({ message: 'Share request not found.' });
+    const result = await acceptAndTransferSlot(id, userId);
+    if (result.error) {
+      return res.status(result.status).json({ message: result.error });
     }
-
-    if (shareRequest.originalUserId !== userId) {
-      return res.status(403).json({ message: 'Not authorized to accept this request.' });
-    }
-
-    if (shareRequest.status !== 'PENDING') {
-      return res.status(400).json({ message: 'Request is not pending.' });
-    }
-
-    // Logic to transfer/share the slot
-    // This is a critical business logic step. For now, we'll just update the request status.
-    // In a real system, you might:
-    // 1. Create a new temporary reservation for the requester for the shared time.
-    // 2. Adjust the original user's reservation if it's a partial share.
-    // 3. Handle payment/fee splitting if applicable.
-
-    const updatedRequest = await prisma.shareRequest.update({
-      where: { id },
-      data: { status: 'ACCEPTED' },
-    });
-
-    // Optionally, notify the requester
-    res.json({ message: 'Share request accepted.', updatedRequest });
+    res.json({ message: 'Share request accepted.', updatedRequest: result.updatedRequest });
   } catch (error) {
     res.status(500).json({ message: 'Server error while accepting share request.' });
   }
@@ -261,38 +286,14 @@ const getRelevantPendingShareRequest = async (req, res) => {
 // @access  Private (Original User Only)
 const acceptShareRequestAndCancelMyReservation = async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id; // User accepting the request
+  const userId = req.user.id;
 
   try {
-    const shareRequest = await prisma.shareRequest.findUnique({
-      where: { id },
-    });
-
-    if (!shareRequest) {
-      return res.status(404).json({ message: 'Share request not found.' });
+    const result = await acceptAndTransferSlot(id, userId);
+    if (result.error) {
+      return res.status(result.status).json({ message: result.error });
     }
-
-    if (shareRequest.originalUserId !== userId) {
-      return res.status(403).json({ message: 'Not authorized to accept this request.' });
-    }
-
-    if (shareRequest.status !== 'PENDING') {
-      return res.status(400).json({ message: 'Request is not pending.' });
-    }
-
-    // Logic to cancel the original user's overlapping reservation and apply fine
-    // This is a complex business logic that needs to be implemented based on specific rules.
-    // Placeholder for now:
-    // 1. Find overlapping reservation for originalUser and slotId
-    // 2. Calculate fine based on cancellation policy
-    // 3. Update reservation status to cancelled and record fine
-
-    const updatedRequest = await prisma.shareRequest.update({
-      where: { id },
-      data: { status: 'ACCEPTED' },
-    });
-
-    res.json({ message: 'Share request accepted and reservation cancelled.', updatedRequest });
+    res.json({ message: 'Share request accepted and reservation cancelled.', updatedRequest: result.updatedRequest });
   } catch (error) {
     res.status(500).json({ message: 'Server error while accepting share request and cancelling reservation.' });
   }
@@ -303,38 +304,14 @@ const acceptShareRequestAndCancelMyReservation = async (req, res) => {
 // @access  Private (Original User Only)
 const acceptShareRequestAndEditMyReservation = async (req, res) => {
   const { id } = req.params;
-  const userId = req.user.id; // User accepting the request
+  const userId = req.user.id;
 
   try {
-    const shareRequest = await prisma.shareRequest.findUnique({
-      where: { id },
-    });
-
-    if (!shareRequest) {
-      return res.status(404).json({ message: 'Share request not found.' });
+    const result = await acceptAndTransferSlot(id, userId);
+    if (result.error) {
+      return res.status(result.status).json({ message: result.error });
     }
-
-    if (shareRequest.originalUserId !== userId) {
-      return res.status(403).json({ message: 'Not authorized to accept this request.' });
-    }
-
-    if (shareRequest.status !== 'PENDING') {
-      return res.status(400).json({ message: 'Request is not pending.' });
-    }
-
-    // Logic to edit the original user's overlapping reservation to match share timing
-    // This is a complex business logic that needs to be implemented based on specific rules.
-    // Placeholder for now:
-    // 1. Find overlapping reservation for originalUser and slotId
-    // 2. Adjust reservation bookingStart/bookingEnd to accommodate the shared time.
-    //    This might involve splitting the reservation into two parts if the share time is in the middle.
-
-    const updatedRequest = await prisma.shareRequest.update({
-      where: { id },
-      data: { status: 'ACCEPTED' },
-    });
-
-    res.json({ message: 'Share request accepted and reservation edited.', updatedRequest });
+    res.json({ message: 'Share request accepted and reservation updated.', updatedRequest: result.updatedRequest });
   } catch (error) {
     res.status(500).json({ message: 'Server error while accepting share request and editing reservation.' });
   }
@@ -347,6 +324,10 @@ const sendShareMessage = async (req, res) => {
   const { id } = req.params; // shareRequestId
   const { content } = req.body;
   const senderId = req.user.id;
+
+  if (!content || !content.trim()) {
+    return res.status(400).json({ message: 'Message content is required.' });
+  }
 
   try {
     const shareRequest = await prisma.shareRequest.findUnique({
@@ -362,15 +343,16 @@ const sendShareMessage = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized to send messages to this request.' });
     }
 
-    const message = await prisma.shareMessage.create({
+    const shareMessage = await prisma.shareMessage.create({
       data: {
         shareRequestId: id,
         senderId,
-        content,
+        content: content.trim(),
       },
+      include: { sender: { select: { name: true } } },
     });
 
-    res.status(201).json({ message: 'Message sent.', message });
+    res.status(201).json({ message: 'Message sent.', shareMessage });
   } catch (error) {
     res.status(500).json({ message: 'Server error while sending message.' });
   }
@@ -418,4 +400,6 @@ module.exports = {
   acceptShareRequestAndCancelMyReservation,
   acceptShareRequestAndEditMyReservation,
   getRelevantPendingShareRequest,
+  sendShareMessage,
+  getShareMessages,
 };

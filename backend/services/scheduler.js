@@ -10,7 +10,7 @@ const startScheduler = () => {
         where: {
           checkInTime: { not: null },
           checkOutTime: null, // Still checked in
-          bookingEnd: { lt: new Date() }, // Booking period has ended
+          reservedEnd: { lt: new Date() }, // Booking period has ended
           violationType: null, // Not yet flagged for overstay
         },
       });

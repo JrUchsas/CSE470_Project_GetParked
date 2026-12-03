@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { LuTriangleAlert, LuCreditCard, LuReceipt } from 'react-icons/lu';
 import { getReservationHistoryById, updatePaymentStatus } from '../services/api';
-import '../styles/custom-styles.css'; // For general styles
-import '../styles/custom-payment.css'; // For specific payment page styles
+import { BayPlate, formatVehicleType } from '../components/VehicleIcons';
+import '../styles/custom-styles.css';
+import '../styles/custom-payment.css';
 
 const PaymentPage = () => {
-  const { id } = useParams(); // Get reservation history ID from URL
+  const { id } = useParams();
   const navigate = useNavigate();
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,10 +34,8 @@ const PaymentPage = () => {
     if (!history) return;
     setPaymentProcessing(true);
     try {
-      // Simulate payment success without actual gateway integration
-      await updatePaymentStatus(history.id, 'Paid'); // Update status in backend
-      alert('Payment successful! Redirecting to reservation history.');
-      navigate('/reservation-history'); // Redirect back to history page
+      await updatePaymentStatus(history.id, 'Paid');
+      navigate('/reservation-history');
     } catch (err) {
       setError('Failed to process payment. Please try again.');
     } finally {
@@ -51,7 +51,7 @@ const PaymentPage = () => {
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: true
+      hour12: true,
     });
   };
 
@@ -67,7 +67,7 @@ const PaymentPage = () => {
       <div className="modern-homepage-container">
         <div className="loading-container">
           <div className="loading-spinner-modern"></div>
-          <span className="loading-text">Loading payment details...</span>
+          <span className="loading-text">Loading payment details</span>
         </div>
       </div>
     );
@@ -77,11 +77,13 @@ const PaymentPage = () => {
     return (
       <div className="modern-homepage-container">
         <div className="error-container">
-          <div className="error-icon">⚠️</div>
-          <h3 className="error-title">Error</h3>
+          <div className="error-icon">
+            <LuTriangleAlert size={24} strokeWidth={1.5} />
+          </div>
+          <h3 className="error-title">Payment error</h3>
           <p className="error-message">{error}</p>
           <button onClick={() => navigate('/reservation-history')} className="retry-button">
-            Back to History
+            Back to history
           </button>
         </div>
       </div>
@@ -92,112 +94,116 @@ const PaymentPage = () => {
     return (
       <div className="modern-homepage-container">
         <div className="empty-state">
-          <div className="empty-state-icon">🤷‍♂️</div>
-          <h3 className="empty-state-title">No Payment Details Found</h3>
-          <p className="empty-state-description">The reservation history for this payment could not be loaded.</p>
-          <button onClick={() => navigate('/reservation-history')} className="retry-button">
-            Back to History
+          <div className="empty-state-icon">
+            <LuReceipt size={20} strokeWidth={1.5} />
+          </div>
+          <h3 className="empty-state-title">No payment details found</h3>
+          <p className="empty-state-description">The reservation record for this payment could not be loaded.</p>
+          <button onClick={() => navigate('/reservation-history')} className="retry-button" style={{ marginTop: 16 }}>
+            Back to history
           </button>
         </div>
       </div>
     );
   }
 
-  // Calculate fee breakdown for display
   const onlineReservationFee = 20;
   const totalAmountDue = history.fee || 0;
-
-  // Calculate parking fee properly - ensure it's never negative
   const parkingFeeDisplay = Math.max(0, totalAmountDue - onlineReservationFee - (history.penaltyFee || 0));
 
   return (
     <div className="modern-homepage-container">
       <div className="payment-invoice-card">
         <div className="invoice-header">
-          <h1 className="invoice-title">Payment Invoice</h1>
-          <p className="invoice-date">Date: {new Date().toLocaleDateString()}</p>
+          <h1 className="invoice-title">Payment invoice</h1>
+          <p className="invoice-date">{new Date().toLocaleDateString()}</p>
         </div>
 
         <div className="invoice-section">
-          <h2 className="section-title">User Details</h2>
+          <h2 className="payment-section-title">Driver</h2>
           <div className="detail-row">
-            <span className="detail-label">Name:</span>
+            <span className="detail-label">Name</span>
             <span className="detail-value">{history.user?.name || 'N/A'}</span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Email:</span>
+            <span className="detail-label">Email</span>
             <span className="detail-value">{history.user?.email || 'N/A'}</span>
           </div>
         </div>
 
         <div className="invoice-section">
-          <h2 className="section-title">Vehicle Details</h2>
+          <h2 className="payment-section-title">Vehicle</h2>
           <div className="detail-row">
-            <span className="detail-label">License Plate:</span>
-            <span className="detail-value">{history.vehiclePlate}</span>
+            <span className="detail-label">License plate</span>
+            <span className="detail-value font-mono">{history.vehiclePlate}</span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Model:</span>
+            <span className="detail-label">Model</span>
             <span className="detail-value">{history.vehicleModel}</span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Type:</span>
-            <span className="detail-value capitalize">{history.vehicleType}</span>
+            <span className="detail-label">Type</span>
+            <span className="detail-value">{formatVehicleType(history.vehicleType)}</span>
           </div>
         </div>
 
         <div className="invoice-section">
-          <h2 className="section-title">Parking Details</h2>
+          <h2 className="payment-section-title">Session</h2>
           <div className="detail-row">
-            <span className="detail-label">Slot Location:</span>
-            <span className="detail-value">{history.slotLocation}</span>
+            <span className="detail-label">Bay</span>
+            <span className="detail-value">
+              <BayPlate code={history.slotLocation} />
+            </span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Check-in Time:</span>
+            <span className="detail-label">Check-in</span>
             <span className="detail-value">{formatDateTime(history.checkInTime)}</span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Check-out Time:</span>
+            <span className="detail-label">Check-out</span>
             <span className="detail-value">{formatDateTime(history.checkOutTime)}</span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Duration:</span>
+            <span className="detail-label">Duration</span>
             <span className="detail-value">{formatDuration(history.duration)}</span>
           </div>
         </div>
 
         <div className="invoice-section">
-          <h2 className="section-title">Payment Summary</h2>
+          <h2 className="payment-section-title">Charges</h2>
           <div className="detail-row">
-            <span className="detail-label">Parking Fee:</span>
+            <span className="detail-label">Parking fee</span>
             <span className="detail-value">{parkingFeeDisplay} Taka</span>
           </div>
           <div className="detail-row">
-            <span className="detail-label">Online Reservation Fee:</span>
+            <span className="detail-label">Online reservation fee</span>
             <span className="detail-value">{onlineReservationFee} Taka</span>
           </div>
           {history.penaltyFee > 0 && (
-            <div className="detail-row text-red-600 font-semibold">
-              <span className="detail-label">Violation Fee:</span>
-              <span className="detail-value">{history.penaltyFee} Taka</span>
+            <div className="detail-row">
+              <span className="detail-label" style={{ color: 'var(--status-occupied)' }}>Violation fee</span>
+              <span className="detail-value" style={{ color: 'var(--status-occupied)' }}>
+                {history.penaltyFee} Taka
+              </span>
             </div>
           )}
           <div className="detail-row total-row">
-            <span className="detail-label">Total Amount Due:</span>
+            <span className="detail-label">Total due</span>
             <span className="detail-value">{totalAmountDue} Taka</span>
           </div>
         </div>
 
         <div className="invoice-footer">
           {history.paymentStatus === 'Paid' ? (
-            <p className="payment-status-paid">Payment Already Processed</p>
+            <p className="payment-status-paid">Payment processed</p>
           ) : (
             <button
               onClick={handlePayNow}
               className="pay-now-button"
               disabled={paymentProcessing}
             >
-              {paymentProcessing ? 'Processing Payment...' : `Pay ${totalAmountDue} Taka Now`}
+              <LuCreditCard size={15} strokeWidth={1.5} />
+              <span>{paymentProcessing ? 'Processing...' : `Pay ${totalAmountDue} Taka`}</span>
             </button>
           )}
         </div>

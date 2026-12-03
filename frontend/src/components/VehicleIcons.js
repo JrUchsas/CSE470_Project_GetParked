@@ -1,54 +1,59 @@
 import React from 'react';
+import { LuCar, LuBike, LuTruck, LuBus } from 'react-icons/lu';
 
-// Vehicle Type Icon components using emojis
-export const CarIcon = ({ className = "slot-icon" }) => (
-  <span className={className}>🚗</span>
+const SuvIcon = ({ className = 'w-4 h-4' }) => (
+  <svg
+    className={className}
+    width={16}
+    height={16}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.5}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M5 3.5h7.5" />
+    <path d="M5 17H3a1 1 0 0 1-1-1v-4.5l1-5A1.5 1.5 0 0 1 4.5 5.5H13c.7 0 1.4.4 1.8 1L17 10s2.2.5 3.5 1c.9.3 1.5 1.1 1.5 2v3a1 1 0 0 1-1 1h-2" />
+    <circle cx="7" cy="17" r="2" />
+    <path d="M9 17h6" />
+    <circle cx="17" cy="17" r="2" />
+  </svg>
 );
 
-export const SUVIcon = ({ className = "slot-icon" }) => (
-  <span className={className}>🚙</span>
-);
-
-export const BikeIcon = ({ className = "slot-icon" }) => (
-  <span className={className}>🚴‍♂️</span>
-);
-
-export const VanIcon = ({ className = "slot-icon" }) => (
-  <span className={className}>🚐</span>
-);
-
-export const MinibusIcon = ({ className = "slot-icon" }) => (
-  <span className={className}>🚌</span>
-);
-
-export const MotorcycleIcon = ({ className = "slot-icon" }) => (
-  <span className={className}>🏍️</span>
-);
-
-// Function to get the appropriate vehicle icon based on type
-export const getVehicleIcon = (type, className = "slot-icon") => {
+export const getVehicleIcon = (type, className = 'w-4 h-4') => {
+  const props = { className, size: 16, strokeWidth: 1.5, 'aria-hidden': true };
   switch (type?.toLowerCase()) {
-    case 'car':
-      return <CarIcon className={className} />;
     case 'suv':
-      return <SUVIcon className={className} />;
+      return <SuvIcon className={className} />;
     case 'bike':
-      return <BikeIcon className={className} />;
     case 'motorcycle':
-      return <MotorcycleIcon className={className} />;
+      return <LuBike {...props} />;
     case 'van':
-      return <VanIcon className={className} />;
+      return <LuTruck {...props} />;
     case 'minibus':
-      return <MinibusIcon className={className} />;
+      return <LuBus {...props} />;
+    case 'car':
     default:
-      return <CarIcon className={className} />; // Default to car icon
+      return <LuCar {...props} />;
   }
 };
 
-// Function to format vehicle type names
 export const formatVehicleType = (type) => {
-  if (type === 'suv') {
+  if (!type) return 'Vehicle';
+  if (type.toLowerCase() === 'suv') {
     return 'SUV';
   }
   return type.charAt(0).toUpperCase() + type.slice(1);
+};
+
+export const BayPlate = ({ code, status }) => {
+  const statusClass = status ? status.toLowerCase() : '';
+  return (
+    <span className="bay-plate">
+      {status && <span className={`bay-dot ${statusClass}`} />}
+      <span>{code}</span>
+    </span>
+  );
 };

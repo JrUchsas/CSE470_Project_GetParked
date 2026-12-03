@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import '../styles/custom-slotmodal.css'; // Import the custom styles
+import { LuUser, LuX } from 'react-icons/lu';
+import '../styles/custom-slotmodal.css';
 
 const EditUserModal = ({ user, onClose, onUpdate, actionLoading }) => {
   const [formData, setFormData] = useState({
@@ -33,13 +34,17 @@ const EditUserModal = ({ user, onClose, onUpdate, actionLoading }) => {
     <div className="slot-modal-overlay" onClick={onClose}>
       <div className="slot-modal-card" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} className="slot-modal-close" aria-label="Close modal">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <LuX size={16} strokeWidth={1.5} />
         </button>
         <div className="slot-modal-content">
-          <h2 className="slot-modal-title">Edit User</h2>
+          <div className="slot-modal-header">
+            <div className="slot-modal-icon-wrapper">
+              <LuUser size={16} strokeWidth={1.5} />
+            </div>
+            <h2 className="slot-modal-title">Edit user</h2>
+            <p className="slot-modal-subtitle">Update account details and role</p>
+          </div>
+
           <form onSubmit={handleSubmit} className="slot-modal-form">
             <div className="form-group">
               <label htmlFor="name" className="slot-modal-label">Name</label>
@@ -91,21 +96,23 @@ const EditUserModal = ({ user, onClose, onUpdate, actionLoading }) => {
               </select>
             </div>
             <div className="slot-modal-actions">
-              <button
-                type="submit"
-                className="slot-modal-btn primary"
-                disabled={actionLoading}
-              >
-                {actionLoading ? 'Updating...' : 'Update User'}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="slot-modal-btn secondary"
-                disabled={actionLoading}
-              >
-                Cancel
-              </button>
+              <div className="action-buttons-group">
+                <button
+                  type="submit"
+                  className="slot-modal-btn primary"
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? 'Updating...' : 'Save changes'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="slot-modal-btn secondary"
+                  disabled={actionLoading}
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </form>
         </div>

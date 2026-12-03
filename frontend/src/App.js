@@ -18,6 +18,7 @@ import ReservationHistoryPage from './pages/ReservationHistoryPage';
 import PaymentPage from './pages/PaymentPage';
 
 import AdminFeedback from './pages/AdminFeedback';
+import AdminReservationManagement from './pages/AdminReservationManagement';
 
 
 import './styles/custom-slotmodal.css';
@@ -34,9 +35,13 @@ function App() {
   useEffect(() => {
     const loggedInUser = localStorage.getItem('user');
     if (loggedInUser) {
-      const foundUser = JSON.parse(loggedInUser);
-      setUser(foundUser);
-      checkUserVehicles(foundUser);
+      try {
+        const foundUser = JSON.parse(loggedInUser);
+        setUser(foundUser);
+        checkUserVehicles(foundUser);
+      } catch (e) {
+        localStorage.removeItem('user');
+      }
     }
   }, []);
 
@@ -64,16 +69,16 @@ function App() {
   const handleLogout = () => {
     localStorage.removeItem('user');
     setUser(null);
+    setShowVehicleRegistrationPrompt(false);
   };
 
   
 
   return (
     <BrowserRouter>
-      <div className="bg-gray-100 min-h-screen font-sans flex flex-col">
-        
+      <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-page)' }}>
         <Header user={user} onLogout={handleLogout} />
-        <main className="w-full p-4 md:p-8">
+        <main className="w-full flex-1">
           <Routes>
             <Route path="/auth" element={user ? <Navigate to="/" /> : <AuthPage onLogin={handleLogin} />} />
             
@@ -83,7 +88,7 @@ function App() {
             <Route path="/admin/manage-slots" element={user && user.role === 'admin' ? <AdminSlotManagementPage /> : <Navigate to="/" />} />
             <Route path="/admin/manage-users" element={user && user.role === 'admin' ? <AdminUserManagementPage onLogout={handleLogout} /> : <Navigate to="/" />} />
             <Route path="/admin/payment-history" element={user && user.role === 'admin' ? <AdminPaymentHistory /> : <Navigate to="/" />} />
-            
+            <Route path="/admin/reservations" element={user && user.role === 'admin' ? <AdminReservationManagement /> : <Navigate to="/" />} />
             <Route path="/admin/feedback" element={user && user.role === 'admin' ? <AdminFeedback /> : <Navigate to="/" />} />
             
             <Route path="/vehicles" element={user ? <VehiclePage /> : <Navigate to="/auth" />} />

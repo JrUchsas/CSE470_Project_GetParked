@@ -1,39 +1,33 @@
 import React, { useState } from 'react';
-import GetParkedLogo from '../assets/GetParked Logo.jpg';
 import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  LuHouse,
+  LuCar,
+  LuDoorOpen,
+  LuClipboardList,
+  LuSettings,
+  LuLogOut,
+} from 'react-icons/lu';
+import GetParkedLogo from '../assets/getparked-logo.png';
 import '../styles/Header.css';
-
-// Steering Wheel Icon Component
-const SteeringWheelIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: '1em', height: '1em' }}>
-    <circle cx="12" cy="12" r="9"/>
-    <circle cx="12" cy="12" r="3"/>
-    <line x1="12" y1="3" x2="12" y2="9"/>
-    <line x1="12" y1="15" x2="12" y2="21"/>
-    <line x1="3" y1="12" x2="9" y2="12"/>
-    <line x1="15" y1="12" x2="21" y2="12"/>
-  </svg>
-);
 
 const Header = ({ user, onLogout }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
   const handleToggleView = () => {
     if (!user || user.role !== 'admin') return;
-    if (window.location.pathname === '/admin') {
-      navigate('/');
-    } else {
-      navigate('/admin');
-    }
+    navigate(isAdminRoute ? '/' : '/admin');
   };
 
   const navigationItems = [
-    { path: '/', label: 'Home', icon: '🏠' },
-    { path: '/vehicles', label: 'My Vehicles', icon: <SteeringWheelIcon /> },
-    { path: '/entry-exit', label: 'Entry/Exit', icon: '🚪' },
-    { path: '/reservation-history', label: 'History', icon: '📋' },
+    { path: '/', label: 'Parking bays', icon: <LuHouse size={16} strokeWidth={1.5} /> },
+    { path: '/vehicles', label: 'Vehicles', icon: <LuCar size={16} strokeWidth={1.5} /> },
+    { path: '/entry-exit', label: 'Entry & exit', icon: <LuDoorOpen size={16} strokeWidth={1.5} /> },
+    { path: '/reservation-history', label: 'History', icon: <LuClipboardList size={16} strokeWidth={1.5} /> },
   ];
 
   const isActivePath = (path) => location.pathname === path;
@@ -41,20 +35,18 @@ const Header = ({ user, onLogout }) => {
   return (
     <header className="modern-header">
       <div className="header-container">
-        {/* Logo Section */}
         <div className="logo-section" onClick={() => navigate('/')}>
-          <div className="logo-icon">
-            <img src={GetParkedLogo} alt="GetParked Logo" className="h-8 w-8" />
+          <div className="logo-image-wrap">
+            <img src={GetParkedLogo} alt="GetParked" className="logo-image" />
           </div>
           <div className="logo-content">
             <h1 className="logo-title">GetParked</h1>
-            <p className="logo-subtitle">Smart Parking System</p>
+            <p className="logo-subtitle">Smart parking system</p>
           </div>
         </div>
 
-        {/* Desktop Navigation */}
         {user && (
-          <nav className="desktop-nav">
+          <nav className="desktop-nav" aria-label="Primary">
             <div className="nav-items">
               {navigationItems.map((item) => (
                 <button
@@ -70,12 +62,11 @@ const Header = ({ user, onLogout }) => {
           </nav>
         )}
 
-        {/* User Section */}
         {user && (
           <div className="user-section">
             <div className="user-info">
               <div className="user-avatar">
-                {user.name.charAt(0).toUpperCase()}
+                {(user.name || 'U').charAt(0).toUpperCase()}
               </div>
               <div className="user-details">
                 <div className="user-name-wrapper">
@@ -87,23 +78,21 @@ const Header = ({ user, onLogout }) => {
 
             <div className="user-actions">
               {user.role === 'admin' && (
-                <button onClick={handleToggleView} className="action-btn admin-btn">
-                  <span className="btn-icon">⚙️</span>
-                  <span className="btn-label">
-                    {window.location.pathname === '/admin' ? 'User View' : 'Admin View'}
-                  </span>
+                <button onClick={handleToggleView} className="header-action-btn admin-btn">
+                  <LuSettings size={15} strokeWidth={1.5} />
+                  <span>{isAdminRoute ? 'Driver view' : 'Admin view'}</span>
                 </button>
               )}
-              <button onClick={onLogout} className="action-btn logout-btn">
-                <span className="btn-icon">⏻</span>
-                <span className="btn-label">Logout</span>
+              <button onClick={onLogout} className="header-action-btn logout-btn">
+                <LuLogOut size={15} strokeWidth={1.5} />
+                <span>Sign out</span>
               </button>
             </div>
 
-            {/* Mobile Menu Toggle */}
             <button
               className="mobile-menu-toggle"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              aria-label="Toggle navigation menu"
             >
               <span className={`hamburger ${isMobileMenuOpen ? 'open' : ''}`}>
                 <span></span>
@@ -115,7 +104,6 @@ const Header = ({ user, onLogout }) => {
         )}
       </div>
 
-      {/* Mobile Navigation */}
       {user && (
         <div className={`mobile-nav ${isMobileMenuOpen ? 'open' : ''}`}>
           <div className="mobile-nav-items">
@@ -142,10 +130,8 @@ const Header = ({ user, onLogout }) => {
                   }}
                   className="mobile-action-btn admin-btn"
                 >
-                  <span className="btn-icon">⚙️</span>
-                  <span className="btn-label">
-                    {window.location.pathname === '/admin' ? 'User View' : 'Admin View'}
-                  </span>
+                  <LuSettings size={16} strokeWidth={1.5} />
+                  <span>{isAdminRoute ? 'Driver view' : 'Admin view'}</span>
                 </button>
               )}
               <button
@@ -155,8 +141,8 @@ const Header = ({ user, onLogout }) => {
                 }}
                 className="mobile-action-btn logout-btn"
               >
-                <span className="btn-icon">⏻</span>
-                <span className="btn-label">Logout</span>
+                <LuLogOut size={16} strokeWidth={1.5} />
+                <span>Sign out</span>
               </button>
             </div>
           </div>

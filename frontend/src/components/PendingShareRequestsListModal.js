@@ -1,44 +1,67 @@
 import React from 'react';
 import { format } from 'date-fns';
+import { LuX } from 'react-icons/lu';
+import { BayPlate } from './VehicleIcons';
 
 const PendingShareRequestsListModal = ({ requests, onClose, onViewDetails }) => {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-      <div className="bg-white p-8 rounded-lg shadow-2xl w-full max-w-md m-4 flex flex-col" style={{ maxHeight: '90vh' }}>
-        <h2 className="text-2xl font-bold mb-4 text-gray-800">Pending Share Requests</h2>
-        <button onClick={onClose} className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 text-xl">&times;</button>
+    <div className="slot-modal-overlay" onClick={onClose}>
+      <div className="slot-modal-card" onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} className="slot-modal-close" aria-label="Close modal">
+          <LuX size={16} strokeWidth={1.5} />
+        </button>
 
-        {requests.length === 0 ? (
-          <div className="text-center text-gray-500">No pending requests.</div>
-        ) : (
-          <div className="flex-grow overflow-y-auto space-y-4 pr-2">
-            {requests.map((request) => (
-              <div key={request.id} className="p-4 border rounded-lg shadow-sm bg-gray-50 flex justify-between items-center">
-                <div>
-                  <p className="font-semibold text-gray-800">Slot: {request.slot?.location || 'N/A'}</p>
-                  <p className="text-sm text-gray-600">From: {request.requester?.name || 'Unknown'}</p>
-                  <p className="text-xs text-gray-500">
-                    {format(new Date(request.requestedStartTime), 'MMM dd, hh:mm a')} - {format(new Date(request.requestedEndTime), 'hh:mm a')}
-                  </p>
-                </div>
-                <button
-                  onClick={() => onViewDetails(request)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm"
-                >
-                  View Details
-                </button>
-              </div>
-            ))}
+        <div className="slot-modal-content">
+          <div className="slot-modal-header">
+            <h2 className="slot-modal-title">Pending share requests</h2>
+            <p className="slot-modal-subtitle">Requests awaiting your decision</p>
           </div>
-        )}
 
-        <div className="mt-6 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300"
-          >
-            Close
-          </button>
+          {requests.length === 0 ? (
+            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '24px 0' }}>
+              No pending requests.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3" style={{ maxHeight: 360, overflowY: 'auto' }}>
+              {requests.map((request) => (
+                <div
+                  key={request.id}
+                  className="flex items-center justify-between gap-3"
+                  style={{
+                    padding: 12,
+                    border: '1px solid var(--border-hairline)',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--bg-page)',
+                  }}
+                >
+                  <div>
+                    <div style={{ marginBottom: 4 }}>
+                      <BayPlate code={request.slot?.location || 'N/A'} />
+                    </div>
+                    <div style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
+                      From {request.requester?.name || 'Unknown'}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }} className="tabular-nums">
+                      {format(new Date(request.requestedStartTime), 'MMM dd, hh:mm a')} —{' '}
+                      {format(new Date(request.requestedEndTime), 'hh:mm a')}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => onViewDetails(request)}
+                    className="admin-btn update"
+                  >
+                    Details
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="slot-modal-actions">
+            <button onClick={onClose} className="slot-modal-btn secondary">
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

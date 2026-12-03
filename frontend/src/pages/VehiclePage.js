@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { LuCar, LuPlus, LuX } from 'react-icons/lu';
 import { getVehiclesByOwner, deleteVehicle } from '../services/api';
 import VehicleForm from '../components/VehicleForm';
 import { getVehicleIcon, formatVehicleType } from '../components/VehicleIcons';
@@ -12,8 +13,12 @@ const VehiclePage = () => {
   useEffect(() => {
     const loggedInUser = localStorage.getItem('user');
     if (loggedInUser) {
-      const foundUser = JSON.parse(loggedInUser);
-      setUser(foundUser);
+      try {
+        const foundUser = JSON.parse(loggedInUser);
+        setUser(foundUser);
+      } catch (e) {
+        localStorage.removeItem('user');
+      }
     }
   }, []);
 
@@ -23,7 +28,7 @@ const VehiclePage = () => {
       const response = await getVehiclesByOwner(user.id);
       setVehicles(response || []);
     } catch (error) {
-      setVehicles([]); // Ensure vehicles is an empty array on error
+      setVehicles([]);
     }
   }, [user]);
 
@@ -37,10 +42,12 @@ const VehiclePage = () => {
   };
 
   const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this vehicle?')) return;
     try {
       await deleteVehicle(id);
       fetchVehicles();
     } catch (error) {
+      alert(error.response?.data?.error || 'Failed to delete vehicle.');
     }
   };
 
@@ -51,97 +58,99 @@ const VehiclePage = () => {
   };
 
   const handleSave = () => {
+    setSelectedVehicle(null);
     setIsModalOpen(false);
     fetchVehicles();
-  }
+  };
 
   return (
     <div className="modern-homepage-container">
-      {/* Header Section */}
       <div className="homepage-header">
         <div className="header-content">
           <h1 className="homepage-title">
-            <span className="title-icon">🚗</span>
-            My Vehicles
+            <span className="title-icon">
+              <LuCar size={24} strokeWidth={1.5} />
+            </span>
+            Vehicles
           </h1>
           <p className="homepage-subtitle">
-            Manage your registered vehicles
+            Register and maintain vehicles linked to your driver account
           </p>
         </div>
-      </div>
 
-      {/* Modern Add Vehicle Button */}
-      <div className="mb-6 flex justify-center">
         <button
-          onClick={() => setIsModalOpen(true)}
-          className="retry-button flex items-center gap-2"
+          onClick={() => {
+            setSelectedVehicle(null);
+            setIsModalOpen(true);
+          }}
+          className="retry-button"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: '1.2rem', height: '1.2rem' }}>
-            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.6-1.6-1.6L18 10.5l-2-3c-.3-.5-.8-.5-1.3-.5H9.3c-.5 0-1 0-1.3.5l-2 3-2.4 1.4C2.7 11.4 2 12.1 2 13v3c0 .6.4 1 1 1h2"/>
-            <circle cx="7" cy="17" r="2"/>
-            <circle cx="17" cy="17" r="2"/>
-            <line x1="12" y1="8" x2="12" y2="14"/>
-            <line x1="9" y1="11" x2="15" y2="11"/>
-          </svg>
-          Add Vehicle
+          <LuPlus size={16} strokeWidth={1.5} />
+          <span>Add vehicle</span>
         </button>
       </div>
 
-      <div className="overflow-x-auto w-full mx-auto">
-        <table className="admin-table min-w-full bg-white rounded-lg overflow-hidden shadow text-center mx-auto">
-          <thead>
-            <tr>
-              <th className="py-2 px-4">License Plate</th>
-              <th className="py-2 px-4">Model</th>
-              <th className="py-2 px-4">Type</th>
-              <th className="py-2 px-4">Color</th>
-              <th className="py-2 px-4">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {vehicles.map((vehicle) => (
-              <tr key={vehicle.id}>
-                <td className="py-2 px-4">{vehicle.licensePlate || ''}</td>
-                <td className="py-2 px-4">{vehicle.model || ''}</td>
-                <td className="py-2 px-4">
-                  <div className="flex items-center justify-center gap-2">
-                    {vehicle.type && (
-                      <span style={{
-                        width: '1.2em',
-                        height: '1.2em',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0
-                      }}>
-                        {getVehicleIcon(vehicle.type, 'w-full h-full')}
-                      </span>
-                    )}
-                    {vehicle.type ? formatVehicleType(vehicle.type) : ''}
-                  </div>
-                </td>
-                <td className="py-2 px-4">{vehicle.color || ''}</td>
-                <td className="py-2 px-4">
-                  <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
-                    <button
-                      onClick={() => handleEdit(vehicle)}
-                      className="admin-btn update"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(vehicle.id)}
-                      className="admin-btn delete"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {vehicles.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-icon">
+            <LuCar size={20} strokeWidth={1.5} />
+          </div>
+          <h3 className="empty-title">No vehicles registered</h3>
+          <p className="empty-description">
+            Add a vehicle so you can reserve matching parking bays.
+          </p>
+        </div>
+      ) : (
+        <div className="admin-card">
+          <div className="overflow-x-auto w-full">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>License plate</th>
+                  <th>Model</th>
+                  <th>Type</th>
+                  <th>Color</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vehicles.map((vehicle) => (
+                  <tr key={vehicle.id}>
+                    <td className="font-mono" style={{ fontWeight: 500 }}>
+                      {vehicle.licensePlate || ''}
+                    </td>
+                    <td>{vehicle.model || ''}</td>
+                    <td>
+                      <div className="flex items-center gap-2">
+                        {vehicle.type && getVehicleIcon(vehicle.type)}
+                        <span>{vehicle.type ? formatVehicleType(vehicle.type) : ''}</span>
+                      </div>
+                    </td>
+                    <td>{vehicle.color || ''}</td>
+                    <td>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handleEdit(vehicle)}
+                          className="admin-btn update"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(vehicle.id)}
+                          className="admin-btn delete"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {isModalOpen && (
         <div className="slot-modal-overlay" onClick={handleModalClose}>
           <div className="slot-modal-card" onClick={(e) => e.stopPropagation()}>
@@ -150,13 +159,15 @@ const VehiclePage = () => {
               className="slot-modal-close"
               aria-label="Close modal"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
+              <LuX size={16} strokeWidth={1.5} />
             </button>
             <div className="slot-modal-content">
-              <VehicleForm vehicle={selectedVehicle} onSave={handleSave} onCancel={handleModalClose} ownerId={user.id} />
+              <VehicleForm
+                vehicle={selectedVehicle}
+                onSave={handleSave}
+                onCancel={handleModalClose}
+                ownerId={user?.id}
+              />
             </div>
           </div>
         </div>

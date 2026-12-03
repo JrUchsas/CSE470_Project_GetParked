@@ -76,25 +76,12 @@ const createReservationHistory = async (req, res) => {
 const getAllReservationHistory = async (req, res) => {
   try {
     const reservationHistory = await prisma.reservationHistory.findMany({
-      where: {
-        OR: [
-          {
-            checkInTime: { not: null }, // Has been checked in
-            checkOutTime: null,         // But not yet checked out (currently active)
-          },
-          {
-            reservedStart: { lte: new Date() }, // Reservation started or is starting now
-            reservedEnd: { gte: new Date() },   // Reservation ends in the future or is ending now
-            checkInTime: null,                  // And has not been checked in yet (upcoming active)
-          },
-        ],
-      },
       include: {
         user: true,
         slot: true,
       },
       orderBy: {
-        checkInTime: 'desc', // Order by most recent check-in or reserved start
+        createdAt: 'desc',
       },
     });
     res.json(reservationHistory);
@@ -115,10 +102,15 @@ const updatePaymentStatus = async (req, res) => {
       data: { paymentStatus: paymentStatus },
     });
 
-    // If payment status is set to "Paid", create a payment invoice
+    // If payment status is set to "Paid", create a payment invoice if one does not exist
     if (paymentStatus === 'Paid') {
       try {
-        const paymentInvoice = await createPaymentInvoice(id);
+        const existingInvoice = await prisma.paymentInvoice.findUnique({
+          where: { reservationHistoryId: id },
+        });
+        if (!existingInvoice) {
+          await createPaymentInvoice(id);
+        }
       } catch (invoiceError) {
         console.error('Error creating payment invoice during status update:', invoiceError);
       }
@@ -159,7 +151,7 @@ const reportViolation = async (req, res) => {
   const { id } = req.params;
   const { violationType, penaltyFee } = req.body;
 
-  if (!violationType || !penaltyFee) {
+  if (!violationType || penaltyFee === undefined || penaltyFee === null || penaltyFee === '') {
     return res.status(400).json({ message: 'Violation type and penalty fee are required.' });
   }
 
@@ -168,7 +160,7 @@ const reportViolation = async (req, res) => {
       where: { id: id },
       data: {
         violationType,
-        penaltyFee,
+        penaltyFee: parseInt(penaltyFee, 10),
         paymentStatus: 'Not Paid', // Ensure payment status reflects the new penalty
       },
     });
@@ -203,6 +195,13 @@ const updateReservation = async (req, res) => {
     penaltyFee,
   } = req.body;
 
+  const parseOptionalInt = (val) => {
+    if (val === undefined) return undefined;
+    if (val === '' || val === null) return null;
+    const parsed = parseInt(val, 10);
+    return Number.isNaN(parsed) ? undefined : parsed;
+  };
+
   try {
     const updatedReservation = await prisma.reservationHistory.update({
       where: { id },
@@ -216,13 +215,13 @@ const updateReservation = async (req, res) => {
         vehicleType,
         reservedStart: reservedStart ? new Date(reservedStart) : undefined,
         reservedEnd: reservedEnd ? new Date(reservedEnd) : undefined,
-        checkInTime: checkInTime ? new Date(checkInTime) : undefined,
-        checkOutTime: checkOutTime ? new Date(checkOutTime) : undefined,
-        duration,
-        fee,
-        paymentStatus,
-        violationType,
-        penaltyFee,
+        checkInTime: checkInTime === undefined ? undefined : (checkInTime ? new Date(checkInTime) : null),
+        checkOutTime: checkOutTime === undefined ? undefined : (checkOutTime ? new Date(checkOutTime) : null),
+        duration: duration === undefined || duration === '' ? undefined : parseInt(duration, 10),
+        fee: parseOptionalInt(fee),
+        paymentStatus: paymentStatus || undefined,
+        violationType: violationType === undefined ? undefined : (violationType || null),
+        penaltyFee: parseOptionalInt(penaltyFee),
       },
     });
     res.json(updatedReservation);

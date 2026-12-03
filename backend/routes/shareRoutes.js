@@ -8,7 +8,9 @@ const {
   sendShareRejectionMessage,
   acceptShareRequestAndCancelMyReservation,
   acceptShareRequestAndEditMyReservation,
-  getRelevantPendingShareRequest, // New import
+  getRelevantPendingShareRequest,
+  sendShareMessage,
+  getShareMessages,
 } = require('../controllers/shareController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -54,5 +56,15 @@ router.put('/requests/:id/reject', rejectShareRequest);
 // @desc    Send a rejection message for a share request
 // @access  Private (Original User Only)
 router.post('/requests/:id/reject-message', sendShareRejectionMessage);
+
+// @route   POST /api/share/requests/:id/message
+// @desc    Send a chat message within a share request
+// @access  Private (Participants Only)
+router.post('/requests/:id/message', sendShareMessage);
+
+// @route   GET /api/share/requests/:id/messages
+// @desc    Get chat messages for a share request
+// @access  Private (Participants Only)
+router.get('/requests/:id/messages', getShareMessages);
 
 module.exports = router;

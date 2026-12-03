@@ -1,35 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { getSlots, checkOutBySlot } from '../services/api';
+import {
+  LuDoorOpen,
+  LuInfo,
+  LuCar,
+  LuClock,
+  LuLogOut,
+  LuTriangleAlert,
+} from 'react-icons/lu';
+import { getSlots, checkOutBySlot, getParkingSessionBySlot } from '../services/api';
 import CheckOutModal from '../components/CheckOutModal';
-import { getVehicleIcon } from '../components/VehicleIcons';
+import { getVehicleIcon, formatVehicleType, BayPlate } from '../components/VehicleIcons';
 import '../styles/custom-styles.css';
 
-const formatVehicleType = (type) => {
-  let formattedType = type;
-  switch (type) {
-    case 'car':
-      formattedType = 'Car';
-      break;
-    case 'bike':
-      formattedType = 'Bike';
-      break;
-    case 'suv':
-      formattedType = 'SUV';
-      break;
-    case 'van':
-      formattedType = 'Van';
-      break;
-    case 'minibus':
-      formattedType = 'Minibus';
-      break;
-    default:
-      formattedType = type.charAt(0).toUpperCase() + type.slice(1);
-  }
-  return formattedType;
-};
-
 const EntryExitPage = () => {
-
   const [slots, setSlots] = useState([]);
   const [user, setUser] = useState(null);
   const [selectedOccupiedSlot, setSelectedOccupiedSlot] = useState(null);
@@ -39,8 +22,15 @@ const EntryExitPage = () => {
   useEffect(() => {
     const loggedInUser = localStorage.getItem('user');
     if (loggedInUser) {
-      const foundUser = JSON.parse(loggedInUser);
-      setUser(foundUser);
+      try {
+        const foundUser = JSON.parse(loggedInUser);
+        setUser(foundUser);
+      } catch (e) {
+        localStorage.removeItem('user');
+        setLoading(false);
+      }
+    } else {
+      setLoading(false);
     }
   }, []);
 
@@ -53,7 +43,7 @@ const EntryExitPage = () => {
       const slotsResponse = await getSlots();
       setSlots(slotsResponse || []);
     } catch (err) {
-      setError('Failed to load data.');
+      setError('Failed to load parking sessions.');
     } finally {
       setLoading(false);
     }
@@ -65,35 +55,37 @@ const EntryExitPage = () => {
     }
   }, [user, fetchData]);
 
-
-
   const handleCheckOut = async (slot) => {
-    // Simply set the slot for checkout - we'll get the parking session during confirmation
-    setSelectedOccupiedSlot(slot);
+    try {
+      const parkingSession = await getParkingSessionBySlot(slot.id);
+      setSelectedOccupiedSlot({ ...slot, parkingSession });
+    } catch (err) {
+      setSelectedOccupiedSlot(slot);
+    }
   };
 
   const confirmCheckOut = async () => {
     if (!selectedOccupiedSlot) return;
 
     try {
-      // Use the simpler checkout by slot method
       await checkOutBySlot(selectedOccupiedSlot.id);
-      alert('Checked out successfully!');
       setSelectedOccupiedSlot(null);
-      fetchData(); // Refresh data after check-out
+      fetchData();
     } catch (err) {
-      setError(`Failed to check-out: ${err.response?.data?.error || err.message}`);
+      setError(`Failed to check out: ${err.response?.data?.error || err.message}`);
     }
   };
 
-  const occupiedSlotsByUser = slots.filter(slot => slot.status === 'Occupied' && slot.reservedBy === user?.id);
+  const occupiedSlotsByUser = slots.filter(
+    (slot) => slot.status === 'Occupied' && slot.reservedBy === user?.id
+  );
 
   if (loading) {
     return (
       <div className="modern-homepage-container">
         <div className="loading-container">
           <div className="loading-spinner-modern"></div>
-          <span className="loading-text">Loading your parking sessions...</span>
+          <span className="loading-text">Loading active sessions</span>
         </div>
       </div>
     );
@@ -103,8 +95,10 @@ const EntryExitPage = () => {
     return (
       <div className="modern-homepage-container">
         <div className="error-container">
-          <div className="error-icon">⚠️</div>
-          <h3 className="error-title">Error loading data</h3>
+          <div className="error-icon">
+            <LuTriangleAlert size={24} strokeWidth={1.5} />
+          </div>
+          <h3 className="error-title">Could not load sessions</h3>
           <p className="error-message">{error}</p>
         </div>
       </div>
@@ -113,101 +107,95 @@ const EntryExitPage = () => {
 
   return (
     <div className="modern-homepage-container">
-      {/* Header Section */}
       <div className="homepage-header">
         <div className="header-content">
           <h1 className="homepage-title">
-            <span className="title-icon">🚪</span>
-            Entry & Exit
+            <span className="title-icon">
+              <LuDoorOpen size={24} strokeWidth={1.5} />
+            </span>
+            Entry & exit
           </h1>
           <p className="homepage-subtitle">
-            Manage your active parking sessions and check out when you're ready to leave
+            Review active parking sessions and check out when leaving a bay
           </p>
         </div>
       </div>
 
-      {/* Info Card */}
       <div className="stat-card info-card">
-        <div className="stat-icon">ℹ️</div>
+        <LuInfo size={18} strokeWidth={1.5} className="ui-icon" style={{ marginTop: 2 }} />
         <div className="stat-content">
-          <div className="stat-label">How it works</div>
-          <p className="text-sm text-gray-600 mt-2 leading-relaxed">
-            To check in to a parking slot, you must first reserve it from the main parking page.
-            Only reserved slots can be checked into, and check-in is only allowed during your reservation time window.
+          <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>
+            Gate check-in window
+          </div>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+            Reserve a bay from Parking bays first. Check-in opens 15 minutes before the reservation start and stays open until the booking ends.
           </p>
         </div>
       </div>
 
-      {/* Active Sessions Section */}
       <div className="slots-section">
         <div className="section-header">
           <h2 className="section-title">
-            <span className="section-icon">🔴</span>
-            Active Parking Sessions
+            <span className="bay-dot occupied" />
+            Active sessions
           </h2>
-          <div className="section-badge">{occupiedSlotsByUser.length} sessions</div>
+          <span className="section-count">{occupiedSlotsByUser.length} active</span>
         </div>
 
         {occupiedSlotsByUser.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-icon">🚗</div>
-            <h3 className="empty-state-title">No Active Sessions</h3>
+            <div className="empty-state-icon">
+              <LuCar size={20} strokeWidth={1.5} />
+            </div>
+            <h3 className="empty-state-title">No active sessions</h3>
             <p className="empty-state-description">
-              You don't have any active parking sessions at the moment.
+              You do not have a vehicle checked into a bay right now.
             </p>
             <p className="empty-state-hint">
-              Reserve a slot from the main page to get started!
+              Reserve a bay on Parking bays and check in when you arrive.
             </p>
           </div>
         ) : (
           <div className="horizontal-slot-grid">
-            {occupiedSlotsByUser.map(slot => (
-              <div key={slot.id} className="horizontal-slot-card occupied-slot">
+            {occupiedSlotsByUser.map((slot) => (
+              <div key={slot.id} className="horizontal-slot-card">
                 <div className="horizontal-slot-header">
                   <div className="slot-location-horizontal">
-                    <span className="location-icon">P</span>
-                    <span className="location-text">{slot.location}</span>
-                  </div>
-                  <div className="slot-status-indicator occupied-enhanced">
-                    <span className="status-dot-enhanced"></span>
-                    <span className="status-text">Occupied</span>
+                    <BayPlate code={slot.location} status={slot.status} />
+                    <span className="slot-status-text occupied">Occupied</span>
                   </div>
                   <button
                     onClick={() => handleCheckOut(slot)}
                     className="compact-checkout-button"
-                    title="Check Out"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
-                    </svg>
-                    <span className="checkout-text">Check Out</span>
-                    <span className="checkout-arrow">→</span>
+                    <LuLogOut size={15} strokeWidth={1.5} />
+                    <span>Check out</span>
                   </button>
                 </div>
 
                 <div className="horizontal-slot-content">
                   {slot.vehicle && (
-                    <div className="horizontal-vehicle-section">
+                    <div>
                       <h4 className="horizontal-section-subtitle">
-                        <span className="vehicle-icon">{getVehicleIcon(slot.vehicle.type, "text-lg")}</span>
-                        Vehicle Information
+                        {getVehicleIcon(slot.vehicle.type)}
+                        <span>Vehicle</span>
                       </h4>
                       <div className="horizontal-detail-grid">
                         <div className="horizontal-detail-item">
-                          <span className="detail-label">License Plate:</span>
-                          <span className="detail-value">{slot.vehicle.licensePlate}</span>
+                          <span className="detail-label">License plate</span>
+                          <span className="detail-value font-mono">{slot.vehicle.licensePlate}</span>
                         </div>
                         <div className="horizontal-detail-item">
-                          <span className="detail-label">Model:</span>
+                          <span className="detail-label">Model</span>
                           <span className="detail-value">{slot.vehicle.model}</span>
                         </div>
                         <div className="horizontal-detail-item">
-                          <span className="detail-label">Type:</span>
+                          <span className="detail-label">Type</span>
                           <span className="detail-value">{formatVehicleType(slot.vehicle.type)}</span>
                         </div>
                         {slot.vehicle.color && (
                           <div className="horizontal-detail-item">
-                            <span className="detail-label">Color:</span>
+                            <span className="detail-label">Color</span>
                             <span className="detail-value">{slot.vehicle.color}</span>
                           </div>
                         )}
@@ -216,31 +204,31 @@ const EntryExitPage = () => {
                   )}
 
                   {slot.bookingStart && slot.bookingEnd && (
-                    <div className="horizontal-timing-section">
+                    <div>
                       <h4 className="horizontal-section-subtitle">
-                        <span className="timing-icon">⏰</span>
-                        Reservation Time
+                        <LuClock size={15} strokeWidth={1.5} className="ui-icon" />
+                        <span>Reservation window</span>
                       </h4>
                       <div className="horizontal-detail-grid">
                         <div className="horizontal-detail-item">
-                          <span className="detail-label">From:</span>
+                          <span className="detail-label">Start</span>
                           <span className="detail-value">
                             {new Date(slot.bookingStart).toLocaleString('en-US', {
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
-                              minute: '2-digit'
+                              minute: '2-digit',
                             })}
                           </span>
                         </div>
                         <div className="horizontal-detail-item">
-                          <span className="detail-label">Until:</span>
+                          <span className="detail-label">End</span>
                           <span className="detail-value">
                             {new Date(slot.bookingEnd).toLocaleString('en-US', {
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
-                              minute: '2-digit'
+                              minute: '2-digit',
                             })}
                           </span>
                         </div>
@@ -248,7 +236,6 @@ const EntryExitPage = () => {
                     </div>
                   )}
                 </div>
-
               </div>
             ))}
           </div>

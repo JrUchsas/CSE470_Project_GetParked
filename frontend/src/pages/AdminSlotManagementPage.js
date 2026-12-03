@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { LuSquareParking, LuTriangleAlert } from 'react-icons/lu';
 import { getSlots, updateSlot, deleteSlot } from '../services/api';
 import EditSlotModal from '../components/EditSlotModal';
-import { getVehicleIcon, formatVehicleType } from '../components/VehicleIcons';
+import { getVehicleIcon, formatVehicleType, BayPlate } from '../components/VehicleIcons';
 import '../styles/custom-admin.css';
 
 const AdminSlotManagementPage = () => {
@@ -12,20 +13,16 @@ const AdminSlotManagementPage = () => {
 
   const fetchSlots = async () => {
     try {
-        const data = await getSlots();
-        setSlots(data);
+      const data = await getSlots();
+      setSlots(data);
     } catch (err) {
-        setError('Could not fetch slots.');
+      setError('Could not fetch bays.');
     }
   };
 
   useEffect(() => {
     fetchSlots();
   }, []);
-
-  const handleEdit = (slot) => {
-    setEditingSlot(slot);
-  };
 
   const handleUpdateSlot = async (updatedSlot) => {
     setActionLoading(true);
@@ -47,132 +44,116 @@ const AdminSlotManagementPage = () => {
   };
 
   const handleDeleteSlot = async (id) => {
-    if (window.confirm('Are you sure you want to delete this slot?')) {
+    if (window.confirm('Are you sure you want to delete this bay?')) {
       setActionLoading(true);
       try {
         await deleteSlot(id);
         setEditingSlot(null);
         fetchSlots();
       } catch (err) {
-        setError('Could not delete slot.');
+        setError('Could not delete bay.');
       } finally {
         setActionLoading(false);
       }
     }
   };
 
+  const formatDuration = (startRaw, endRaw) => {
+    const start = new Date(startRaw);
+    const end = new Date(endRaw);
+    const diffMs = end - start;
+    if (diffMs <= 0) return 'Invalid';
+    const hours = Math.floor(diffMs / (1000 * 60 * 60));
+    const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    return `${hours}h ${mins}m`;
+  };
+
   return (
-    <div className="modern-homepage-container">
-      {/* Header Section */}
+    <div className="admin-container">
       <div className="homepage-header">
         <div className="header-content">
           <h1 className="homepage-title">
-            <span className="title-icon">🅿️</span>
-            Manage Parking Slots
+            <span className="title-icon">
+              <LuSquareParking size={24} strokeWidth={1.5} />
+            </span>
+            Manage bays
           </h1>
           <p className="homepage-subtitle">
-            View, edit, and delete parking slot configurations
+            View, edit, and remove parking bay configurations
           </p>
         </div>
       </div>
 
       {error && (
         <div className="error-container">
-          <div className="error-icon">⚠️</div>
+          <div className="error-icon">
+            <LuTriangleAlert size={24} strokeWidth={1.5} />
+          </div>
           <h3 className="error-title">Error</h3>
           <p className="error-message">{error}</p>
         </div>
       )}
 
-      <div className="admin-card"> {/* Re-using admin-card for consistent styling */}
+      <div className="admin-card">
         <div className="overflow-x-auto w-full">
-          <table className="admin-table min-w-full bg-white rounded-lg overflow-hidden shadow text-center mx-auto">
+          <table className="admin-table">
             <thead>
               <tr>
-                <th>Location</th>
-                <th>Type</th>
+                <th>Bay</th>
+                <th>Vehicle type</th>
                 <th>Status</th>
-                <th>Booking Time</th>
-                <th>Booked By</th>
-                <th>Actions</th>
+                <th>Booking window</th>
+                <th>Assigned driver</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {slots.map((slot) => (
                 <tr key={slot.id}>
-                  <td className="py-4 px-6 align-middle">
-                    <div className="flex flex-col items-center justify-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <div className={`w-3 h-3 rounded-full inline-block mr-2 align-middle ${
-                          slot.status === 'Available' ? 'bg-green-500' :
-                          slot.status === 'Occupied' ? 'bg-red-500' : 'bg-yellow-400'
-                        }`}></div>
-                        <span className='text-lg'>🅿️</span>
-                        <span className="block font-semibold text-gray-800">{slot.location}</span>
-                      </div>
+                  <td>
+                    <BayPlate code={slot.location} status={slot.status} />
+                  </td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      {slot.type && getVehicleIcon(slot.type)}
+                      <span>{slot.type ? formatVehicleType(slot.type) : 'N/A'}</span>
                     </div>
                   </td>
-                  <td className="py-4 px-6 font-medium text-gray-700">
-                    <div className="flex items-center justify-center gap-2">
-                      {slot.type && (
-                        <span className="w-5 h-5 inline-flex items-center justify-center flex-shrink-0">
-                          {getVehicleIcon(slot.type, 'w-full h-full')}
-                        </span>
-                      )}
-                      {slot.type ? formatVehicleType(slot.type) : ''}
-                    </div>
-                  </td>
-                  <td className="py-4 px-6">
-                    <span className={`px-3 py-1.5 rounded-full text-sm font-semibold ${
-                      slot.status === 'Available' ? 'bg-green-100 text-green-700' :
-                      slot.status === 'Occupied' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
-                    }`}>
+                  <td>
+                    <span className={`slot-status-text ${slot.status?.toLowerCase()}`}>
                       {slot.status}
                     </span>
                   </td>
-                  <td className="py-4 px-6">
+                  <td>
                     {slot.bookingStart && slot.bookingEnd ? (
-                      <div className="text-sm space-y-1">
-                        <div className="font-medium text-gray-700">
-                          Start: {new Date(slot.bookingStart).toLocaleString()}
-                        </div>
-                        <div className="font-medium text-gray-700">
-                          End: {new Date(slot.bookingEnd).toLocaleString()}
-                        </div>
-                        <div className="text-blue-700 font-semibold text-center mt-2">
-                          Duration: {(() => {
-                            const start = new Date(slot.bookingStart);
-                            const end = new Date(slot.bookingEnd);
-                            const diffMs = end - start;
-                            if (diffMs <= 0) return 'Invalid';
-                            const hours = Math.floor(diffMs / (1000 * 60 * 60));
-                            const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-                            return `${hours}h ${mins}m`;
-                          })()}
+                      <div style={{ fontSize: '13px', lineHeight: 1.4 }}>
+                        <div>{new Date(slot.bookingStart).toLocaleString()}</div>
+                        <div style={{ color: 'var(--text-muted)' }}>
+                          to {new Date(slot.bookingEnd).toLocaleString()} ({formatDuration(slot.bookingStart, slot.bookingEnd)})
                         </div>
                       </div>
                     ) : (
-                      <span className="text-gray-400 text-sm font-medium">No booking</span>
+                      <span style={{ color: 'var(--text-muted)' }}>None</span>
                     )}
                   </td>
-                  <td className="py-4 px-6">
+                  <td>
                     {slot.user && (slot.status === 'Reserved' || slot.status === 'Occupied') ? (
-                      <div className="flex flex-col">
-                        <span className={`font-medium ${slot.status === 'Reserved' ? 'text-green-700' : 'text-red-700'}`}>
-                          {slot.user.name}
-                          {slot.status === 'Occupied' && (
-                            <span className="text-xs text-gray-500 ml-1">(Currently Parked)</span>
-                          )}
-                        </span>
-                      </div>
+                      <span>
+                        {slot.user.name}
+                        {slot.status === 'Occupied' && (
+                          <span style={{ color: 'var(--text-muted)', fontSize: '12px', marginLeft: 6 }}>
+                            (parked)
+                          </span>
+                        )}
+                      </span>
                     ) : (
-                      <span className="text-gray-400 text-sm font-medium">No user</span>
+                      <span style={{ color: 'var(--text-muted)' }}>Unassigned</span>
                     )}
                   </td>
-                  <td className="py-4 px-6">
-                    <div className="flex gap-2 justify-center">
+                  <td>
+                    <div className="flex items-center justify-end gap-2">
                       <button
-                        onClick={() => handleEdit(slot)}
+                        onClick={() => setEditingSlot(slot)}
                         className="admin-btn update"
                       >
                         Edit

@@ -1,43 +1,45 @@
-/* Custom styles for PaymentPage (Invoice) */
+/* PaymentPage Styles - Crisp Itemized Invoice Sheet */
 .payment-invoice-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  border-radius: 0.75rem; /* Slightly smaller border-radius */
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06); /* Slightly smaller shadow */
-  padding: 1.5rem; /* Reduced padding */
-  max-width: 550px; /* Reduced max-width */
+  background-color: var(--bg-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 28px;
+  max-width: 640px;
   width: 100%;
-  margin: 1.5rem auto; /* Reduced margin */
-  border: 1px solid #e2e8f0;
+  margin: 16px auto;
+  border: 1px solid var(--border-hairline);
 }
 
 .invoice-header {
-  text-align: center;
-  margin-bottom: 1.5rem; /* Reduced margin */
-  border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 1rem; /* Reduced padding */
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-hairline);
+  padding-bottom: 16px;
 }
 
 .invoice-title {
-  font-size: 2rem; /* Reduced font size */
-  font-weight: 800;
-  color: #1e293b;
-  margin-bottom: 0.4rem; /* Reduced margin */
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 0;
+  letter-spacing: -0.01em;
 }
 
 .invoice-date {
-  font-size: 0.85rem; /* Reduced font size */
-  color: #64748b;
-  font-weight: 500;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .invoice-section {
-  margin-bottom: 1.5rem; /* Reduced margin */
-  padding-bottom: 1rem; /* Reduced padding */
-  border-bottom: 1px dashed #cbd5e1;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
 .invoice-section:last-of-type {
@@ -46,141 +48,85 @@
   padding-bottom: 0;
 }
 
-.section-title {
-  font-size: 1.3rem; /* Reduced font size */
-  font-weight: 700;
-  color: #334155;
-  margin-bottom: 1rem; /* Reduced margin */
-  position: relative;
-  padding-left: 1.2rem; /* Reduced padding */
-}
-
-.section-title::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 7px; /* Reduced size */
-  height: 7px; /* Reduced size */
-  background-color: #3b82f6;
-  border-radius: 50%;
+.payment-section-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin: 0 0 12px 0;
 }
 
 .detail-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.6rem 0; /* Reduced padding */
-  border-bottom: 1px solid #f1f5f9;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(23, 23, 23, 0.04);
 }
 
 .detail-row:last-child {
   border-bottom: none;
 }
 
-.detail-label {
-  font-size: 0.9rem; /* Reduced font size */
-  color: #475569;
+.detail-row .detail-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.detail-row .detail-value {
+  font-size: 14px;
+  color: var(--text-primary);
   font-weight: 500;
-}
-
-.detail-value {
-  font-size: 0.9rem; /* Reduced font size */
-  color: #1e293b;
-  font-weight: 600;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.detail-value.capitalize {
+.detail-row .detail-value.capitalize {
   text-transform: capitalize;
 }
 
 .total-row {
-  font-size: 1.1rem; /* Reduced font size */
-  font-weight: 700;
-  color: #1d4ed8;
-  border-top: 2px solid #3b82f6;
-  padding-top: 1.2rem; /* Reduced padding */
-  margin-top: 1.2rem; /* Reduced margin */
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-top: 1px solid var(--border-strong);
+  padding-top: 12px;
+  margin-top: 8px;
+}
+
+.total-row .detail-label,
+.total-row .detail-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .invoice-footer {
-  text-align: center;
-  padding-top: 1.5rem; /* Reduced padding */
-}
-
-.pay-now-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.8rem 1.5rem; /* Reduced padding */
-  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
-  color: white;
-  border: none;
-  border-radius: 0.6rem; /* Reduced border-radius */
-  font-size: 1rem; /* Reduced font size */
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(34, 197, 94, 0.25); /* Reduced shadow */
-}
-
-.pay-now-button:hover {
-  transform: translateY(-2px); /* Reduced transform */
-  box-shadow: 0 8px 20px rgba(34, 197, 94, 0.35); /* Reduced shadow */
-  background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
-}
-
-.pay-now-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  box-shadow: none;
-  transform: none;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 20px;
+  margin-top: 16px;
+  border-top: 1px solid var(--border-hairline);
 }
 
 .payment-status-paid {
-  font-size: 1.1rem; /* Reduced font size */
-  font-weight: 700;
-  color: #16a34a;
-  padding: 0.6rem 1.2rem; /* Reduced padding */
-  background-color: #dcfce7;
-  border-radius: 0.6rem; /* Reduced border-radius */
-  display: inline-block;
-  box-shadow: 0 2px 6px rgba(34, 197, 94, 0.15); /* Reduced shadow */
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--status-available);
+  padding: 6px 12px;
+  background-color: var(--status-available-bg);
+  border: 1px solid var(--status-available-border);
+  border-radius: var(--radius-md);
+  margin: 0;
 }
 
-/* Responsive adjustments */
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   .payment-invoice-card {
-    padding: 1rem; /* Further reduced padding */
-    margin: 0.75rem auto; /* Further reduced margin */
+    padding: 20px;
   }
 
-  .invoice-title {
-    font-size: 1.8rem; /* Further reduced font size */
-  }
-
-  .section-title {
-    font-size: 1.2rem; /* Further reduced font size */
-  }
-
-  .detail-label,
-  .detail-value {
-    font-size: 0.85rem; /* Further reduced font size */
-  }
-
-  .total-row {
-    font-size: 1rem; /* Further reduced font size */
-  }
-
-  .pay-now-button {
-    padding: 0.7rem 1.2rem; /* Further reduced padding */
-    font-size: 0.9rem; /* Further reduced font size */
-  }
-
-  .payment-status-paid {
-    font-size: 0.9rem; /* Further reduced font size */
-    padding: 0.5rem 1rem; /* Further reduced padding */
+  .invoice-header {
+    flex-direction: column;
+    gap: 4px;
   }
 }

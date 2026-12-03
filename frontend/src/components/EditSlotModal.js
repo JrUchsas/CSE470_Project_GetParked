@@ -1,36 +1,14 @@
 import React, { useState } from 'react';
-import { getVehicleIcon, formatVehicleType } from './VehicleIcons';
+import { LuPencil, LuMapPin, LuClock, LuX } from 'react-icons/lu';
+import { getVehicleIcon, formatVehicleType, BayPlate } from './VehicleIcons';
 import DateTimePicker from './DateTimePicker';
-import '../styles/custom-slotmodal.css'; // Use the modern SlotModal styles
-
-// Icon components for better visual appeal
-const EditIcon = () => (
-  <svg className="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="m18.5 2.5 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-  </svg>
-);
-
-const LocationIcon = () => (
-  <svg className="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-    <circle cx="12" cy="10" r="3"/>
-  </svg>
-);
-
-const ClockIcon = () => (
-  <svg className="slot-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-    <circle cx="12" cy="12" r="10"/>
-    <polyline points="12,6 12,12 16,14"/>
-  </svg>
-);
+import '../styles/custom-slotmodal.css';
 
 const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => {
   const [location, setLocation] = useState(slot.location || '');
   const [type, setType] = useState(slot.type || 'car');
   const [bookingStart, setBookingStart] = useState(slot.bookingStart || '');
   const [bookingEnd, setBookingEnd] = useState(slot.bookingEnd || '');
-
 
   const handleUpdate = (e) => {
     e.preventDefault();
@@ -48,70 +26,54 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
   return (
     <div className="slot-modal-overlay" onClick={onClose}>
       <div className="slot-modal-card" onClick={(e) => e.stopPropagation()}>
-        <button
-          onClick={onClose}
-          className="slot-modal-close"
-          aria-label="Close modal"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+        <button onClick={onClose} className="slot-modal-close" aria-label="Close modal">
+          <LuX size={16} strokeWidth={1.5} />
         </button>
 
         <div className="slot-modal-content">
-          {/* Header Section */}
           <div className="slot-modal-header">
-            <div className="slot-modal-icon-wrapper">
-              <EditIcon />
+            <div className="slot-location-container">
+              <div className="slot-modal-icon-wrapper">
+                <LuPencil size={16} strokeWidth={1.5} />
+              </div>
+              <BayPlate code={slot.location} status={slot.status} />
+              <span className={`slot-status-badge ${isReserved ? 'reserved' : 'available'}`}>
+                {slot.status}
+              </span>
             </div>
-            <h3 className="slot-modal-title">Edit Slot</h3>
+            <h3 className="slot-modal-title">Edit bay</h3>
             <p className="slot-modal-subtitle">
-              Modify {formatVehicleType(slot.type)} parking slot details
+              Modify {formatVehicleType(slot.type)} bay configuration
             </p>
-            <div className={`slot-status-badge ${isReserved ? 'reserved' : 'available'}`}>
-              {isReserved ? 'Reserved' : 'Available'}
-            </div>
           </div>
 
-          {/* Form Section */}
           <form onSubmit={handleUpdate} className="slot-modal-form">
             <div className="form-group">
               <label htmlFor="location" className="slot-modal-label">
-                <LocationIcon />
-                Slot Location
+                <LuMapPin size={15} strokeWidth={1.5} className="ui-icon" />
+                <span>Bay code</span>
               </label>
               <input
                 type="text"
                 id="location"
-                className="slot-modal-input"
+                className="slot-modal-input font-mono"
                 value={location}
-                onChange={e => setLocation(e.target.value)}
-                placeholder="e.g., A-01, B-15, C-03"
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="A-01"
                 required
               />
             </div>
 
             <div className="form-group">
               <label htmlFor="type" className="slot-modal-label">
-                <span style={{
-                  width: '1.2em',
-                  height: '1.2em',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                  marginRight: '0.5rem'
-                }}>
-                  {getVehicleIcon(type || 'car', 'w-full h-full')}
-                </span>
-                Vehicle Type
+                {getVehicleIcon(type || 'car')}
+                <span>Vehicle type</span>
               </label>
               <select
                 id="type"
                 className="slot-modal-input"
                 value={type}
-                onChange={e => setType(e.target.value)}
+                onChange={(e) => setType(e.target.value)}
                 required
               >
                 <option value="car">Car</option>
@@ -128,8 +90,8 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
                   <DateTimePicker
                     value={bookingStart}
                     onChange={setBookingStart}
-                    label="Booking Start"
-                    icon={<ClockIcon />}
+                    label="Booking start"
+                    icon={<LuClock size={16} strokeWidth={1.5} />}
                     placeholder="Select booking start time"
                   />
                 </div>
@@ -138,8 +100,8 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
                   <DateTimePicker
                     value={bookingEnd}
                     onChange={setBookingEnd}
-                    label="Booking End"
-                    icon={<ClockIcon />}
+                    label="Booking end"
+                    icon={<LuClock size={16} strokeWidth={1.5} />}
                     minDateTime={bookingStart}
                     placeholder="Select booking end time"
                   />
@@ -147,18 +109,10 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
               </>
             )}
 
-            {/* Action Buttons */}
             <div className="slot-modal-actions">
               <div className="action-buttons-group">
                 <button type="submit" className="slot-modal-btn primary" disabled={actionLoading}>
-                  {actionLoading ? (
-                    <>
-                      <div className="loading-spinner"></div>
-                      Updating...
-                    </>
-                  ) : (
-                    'Update Slot'
-                  )}
+                  {actionLoading ? 'Updating...' : 'Save changes'}
                 </button>
 
                 <button
@@ -167,21 +121,10 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
                   onClick={() => onDelete(slot.id)}
                   disabled={actionLoading}
                 >
-                  {actionLoading ? (
-                    <>
-                      <div className="loading-spinner"></div>
-                      Deleting...
-                    </>
-                  ) : (
-                    'Delete Slot'
-                  )}
+                  {actionLoading ? 'Deleting...' : 'Delete'}
                 </button>
 
-                <button
-                  type="button"
-                  className="slot-modal-btn disabled"
-                  onClick={onClose}
-                >
+                <button type="button" className="slot-modal-btn secondary" onClick={onClose}>
                   Cancel
                 </button>
               </div>

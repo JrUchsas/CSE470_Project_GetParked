@@ -1,99 +1,139 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  LuPlus,
+  LuSquareParking,
+  LuUsers,
+  LuCar,
+  LuStar,
+  LuReceipt,
+  LuClipboardList,
+  LuSettings,
+  LuTriangleAlert,
+  LuArrowRight,
+} from 'react-icons/lu';
 import CreateSlotModal from '../components/CreateSlotModal';
-
+import { createSlot } from '../services/api';
 import '../styles/custom-admin.css';
-import { createSlot } from '../services/api'; // <--- ADD THIS IMPORT
 
-const AdminDashboard = ({ onLogout }) => {
+const AdminDashboard = () => {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const handleCreateSlotClick = () => {
-    setIsCreateModalOpen(true);
-  };
-
-  // MODIFY THIS FUNCTION
-  const handleCreateSlot = async (slotData) => { // Change parameter to slotData
+  const handleCreateSlot = async (slotData) => {
+    setError('');
     try {
-      
-      await createSlot(slotData); // <--- CALL THE ACTUAL API FUNCTION
-      
+      await createSlot(slotData);
       setIsCreateModalOpen(false);
-      // You might want to trigger a refresh of the slot list here if there's one
-      // For now, we'll just close the modal.
-    } catch (error) {
-      setError('Failed to create slot. Please check console for details.'); // Display error to user
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create bay.');
+      throw err;
     }
   };
 
   return (
-    <div className="admin-container"> {/* Changed class name */}
-      <div className="homepage-header"> {/* Added header */}
+    <div className="admin-container">
+      <div className="homepage-header">
         <div className="header-content">
           <h1 className="homepage-title">
-            <span className="title-icon">⚙️</span> Admin Dashboard
+            <span className="title-icon">
+              <LuSettings size={24} strokeWidth={1.5} />
+            </span>
+            Admin console
           </h1>
-          <p className="homepage-subtitle">Manage your parking system with ease.</p>
+          <p className="homepage-subtitle">
+            Manage parking bays, driver accounts, vehicles, payments, and feedback
+          </p>
         </div>
       </div>
 
-      
-
       {error && (
-        <div className="error-container"> {/* Changed class name */}
-          <div className="error-icon">❌</div>
-          <h3 className="error-title">Error!</h3>
+        <div className="error-container">
+          <div className="error-icon">
+            <LuTriangleAlert size={24} strokeWidth={1.5} />
+          </div>
+          <h3 className="error-title">Error</h3>
           <p className="error-message">{error}</p>
         </div>
       )}
 
       <div className="admin-dashboard-grid">
-        {/* Create Slot Tile */}
-        <div className="admin-dashboard-tile" onClick={handleCreateSlotClick}>
-          <span className="tile-icon">➕</span>
-          <h3 className="tile-title">Create Slot</h3>
-          <p className="tile-description">Add a new parking slot to the system.</p>
+        <div className="admin-dashboard-tile" onClick={() => setIsCreateModalOpen(true)}>
+          <div className="tile-header">
+            <span className="tile-icon">
+              <LuPlus size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Create bay</h3>
+          <p className="tile-description">Add a new parking bay location and vehicle type.</p>
         </div>
 
-        {/* Manage Existing Slots Tile */}
         <div className="admin-dashboard-tile" onClick={() => navigate('/admin/manage-slots')}>
-          <span className="tile-icon">🅿️</span>
-          <h3 className="tile-title">Manage Existing Slots</h3>
-          <p className="tile-description">View, edit, or delete parking slots.</p>
+          <div className="tile-header">
+            <span className="tile-icon emerald">
+              <LuSquareParking size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Manage bays</h3>
+          <p className="tile-description">Inspect occupancy, edit bay details, or remove bays.</p>
         </div>
 
-        
-
-        {/* Manage Users Tile */}
         <div className="admin-dashboard-tile" onClick={() => navigate('/admin/manage-users')}>
-          <span className="tile-icon">👥</span>
-          <h3 className="tile-title">Manage Users</h3>
-          <p className="tile-description">View and manage user accounts.</p>
+          <div className="tile-header">
+            <span className="tile-icon indigo">
+              <LuUsers size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Manage users</h3>
+          <p className="tile-description">Update driver details, roles, and account access.</p>
         </div>
 
-        {/* Manage Registered Vehicles Tile */}
         <div className="admin-dashboard-tile" onClick={() => navigate('/admin/vehicles')}>
-          <span className="tile-icon">🚗</span>
-          <h3 className="tile-title">Manage Registered Vehicles</h3>
-          <p className="tile-description">View and manage all registered vehicles.</p>
+          <div className="tile-header">
+            <span className="tile-icon sky">
+              <LuCar size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Registered vehicles</h3>
+          <p className="tile-description">Review and edit all vehicles across driver accounts.</p>
         </div>
 
-        {/* User Feedback Tile */}
-        <div className="admin-dashboard-tile" onClick={() => navigate('/admin/feedback')}>
-          <span className="tile-icon">⭐</span>
-          <h3 className="tile-title">User Feedback</h3>
-          <p className="tile-description">View and analyze user ratings and comments.</p>
+        <div className="admin-dashboard-tile" onClick={() => navigate('/admin/reservations')}>
+          <div className="tile-header">
+            <span className="tile-icon teal">
+              <LuClipboardList size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Reservations</h3>
+          <p className="tile-description">Inspect reservation history, violations, and payment status.</p>
         </div>
 
-        
-
-        {/* Payment History Tile */}
         <div className="admin-dashboard-tile" onClick={() => navigate('/admin/payment-history')}>
-          <span className="tile-icon">💰</span>
-          <h3 className="tile-title">Payment History</h3>
-          <p className="tile-description">View payment invoices and revenue statistics.</p>
+          <div className="tile-header">
+            <span className="tile-icon rose">
+              <LuReceipt size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Payment history</h3>
+          <p className="tile-description">Track revenue totals and inspect issued invoices.</p>
+        </div>
+
+        <div className="admin-dashboard-tile" onClick={() => navigate('/admin/feedback')}>
+          <div className="tile-header">
+            <span className="tile-icon amber">
+              <LuStar size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Driver feedback</h3>
+          <p className="tile-description">Review ratings and comments left after parking sessions.</p>
         </div>
       </div>
 

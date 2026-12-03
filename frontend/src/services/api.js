@@ -7,8 +7,16 @@ const API = axios.create({
 
 // Add interceptor to include token in headers for future protected routes
 API.interceptors.request.use((req) => {
-  if (localStorage.getItem('user')) {
-    req.headers.Authorization = `Bearer ${JSON.parse(localStorage.getItem('user')).token}`;
+  const storedUser = localStorage.getItem('user');
+  if (storedUser) {
+    try {
+      const parsed = JSON.parse(storedUser);
+      if (parsed?.token) {
+        req.headers.Authorization = `Bearer ${parsed.token}`;
+      }
+    } catch (e) {
+      localStorage.removeItem('user');
+    }
   }
   return req;
 });

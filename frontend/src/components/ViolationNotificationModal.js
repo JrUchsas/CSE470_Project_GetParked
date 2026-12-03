@@ -1,9 +1,6 @@
 import React from 'react';
-import '../styles/custom-styles.css';
-
-const ViolationIcon = () => (
-  <span className="violation-icon">⚠️</span>
-);
+import { LuTriangleAlert, LuX } from 'react-icons/lu';
+import '../styles/custom-violation.css';
 
 const ViolationNotificationModal = ({ isOpen, onClose, onNavigateToHistory }) => {
   if (!isOpen) return null;
@@ -12,23 +9,25 @@ const ViolationNotificationModal = ({ isOpen, onClose, onNavigateToHistory }) =>
     <div className="violation-modal-overlay" onClick={onClose}>
       <div className="violation-modal-card" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} className="violation-modal-close-btn" aria-label="Close modal">
-          &times;
+          <LuX size={16} strokeWidth={1.5} />
         </button>
 
         <div className="violation-header">
           <div className="violation-icon-container">
-            <ViolationIcon />
+            <LuTriangleAlert size={20} strokeWidth={1.5} />
           </div>
-          <h3 className="violation-title">Outstanding Violation!</h3>
-          <p className="violation-subtitle">Action Required</p>
+          <div>
+            <h3 className="violation-title">Unpaid parking violation</h3>
+            <p className="violation-subtitle">Payment required</p>
+          </div>
         </div>
 
         <div className="violation-content">
           <p className="violation-message">
-            You have an unpaid parking violation. Please review your reservation history to resolve this issue.
+            You have an unpaid parking violation on a completed session. Review your reservation history to settle the balance.
           </p>
           <p className="violation-warning">
-            Failure to pay may result in additional penalties or restrictions.
+            Unresolved violations may restrict future bay reservations.
           </p>
         </div>
 
@@ -37,7 +36,7 @@ const ViolationNotificationModal = ({ isOpen, onClose, onNavigateToHistory }) =>
             Dismiss
           </button>
           <button className="violation-action-btn history-btn" onClick={onNavigateToHistory}>
-            View History
+            View history
           </button>
         </div>
       </div>

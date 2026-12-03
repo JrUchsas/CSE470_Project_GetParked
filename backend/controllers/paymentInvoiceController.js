@@ -37,9 +37,9 @@ const createPaymentInvoice = async (reservationHistoryId) => {
       hourlyRate = 100;
     }
 
-    const durationMinutes = reservationHistory.duration;
+    const durationMinutes = reservationHistory.duration || 0;
     const ratePerMinute = hourlyRate / 60;
-    const parkingFee = Math.ceil(ratePerMinute * durationMinutes);
+    const parkingFee = Math.round(ratePerMinute * durationMinutes);
     const onlineReservationFee = 20;
     const totalAmount = parkingFee + onlineReservationFee + (reservationHistory.penaltyFee || 0);
 
@@ -61,8 +61,8 @@ const createPaymentInvoice = async (reservationHistoryId) => {
         
         // Parking details
         slotLocation: reservationHistory.slotLocation,
-        checkInTime: reservationHistory.checkInTime,
-        checkOutTime: reservationHistory.checkOutTime,
+        checkInTime: reservationHistory.checkInTime || reservationHistory.reservedStart,
+        checkOutTime: reservationHistory.checkOutTime || reservationHistory.reservedEnd || new Date(),
         duration: durationMinutes,
         
         // Fee breakdown

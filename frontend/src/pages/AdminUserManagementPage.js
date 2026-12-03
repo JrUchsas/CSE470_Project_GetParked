@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom'; // Keep useNavigate
+import { useNavigate } from 'react-router-dom';
+import { LuUsers, LuTriangleAlert } from 'react-icons/lu';
 import { getAllUsers, updateUser, deleteUser } from '../services/api';
 import EditUserModal from '../components/EditUserModal';
 import '../styles/custom-admin.css';
 
-// Receive onLogout as a prop
 const AdminUserManagementPage = ({ onLogout }) => {
   const navigate = useNavigate();
-  // Remove useLocation and direct access to onLogout from location.state
-
   const [users, setUsers] = useState([]);
   const [editingUser, setEditingUser] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -27,30 +25,29 @@ const AdminUserManagementPage = ({ onLogout }) => {
     fetchUsers();
   }, []);
 
-  const handleEdit = (user) => {
-    setEditingUser(user);
-  };
-
   const handleUpdateUser = async (updatedUser) => {
     setActionLoading(true);
     setError('');
     try {
       const response = await updateUser(updatedUser.id, updatedUser);
       setEditingUser(null);
-      fetchUsers(); // Refresh list
+      fetchUsers();
 
-      // Check if the currently logged-in user's role was changed from admin to user
-      const loggedInUser = JSON.parse(localStorage.getItem('user'));
-      if (loggedInUser && loggedInUser.id === response.id && loggedInUser.role === 'admin' && response.role === 'user') {
-        if (onLogout) { // Use the passed onLogout function
+      const stored = localStorage.getItem('user');
+      const loggedInUser = stored ? JSON.parse(stored) : null;
+      if (
+        loggedInUser &&
+        loggedInUser.id === response.id &&
+        loggedInUser.role === 'admin' &&
+        response.role === 'user'
+      ) {
+        if (onLogout) {
           onLogout();
         } else {
-          // Fallback if onLogout is not passed (shouldn't happen if App.js is correct)
           localStorage.removeItem('user');
           navigate('/auth');
         }
       }
-
     } catch (err) {
       setError(err.response?.data?.message || 'An error occurred while updating user.');
     } finally {
@@ -64,7 +61,7 @@ const AdminUserManagementPage = ({ onLogout }) => {
       setError('');
       try {
         await deleteUser(id);
-        fetchUsers(); // Refresh list
+        fetchUsers();
       } catch (err) {
         setError(err.response?.data?.message || 'An error occurred while deleting user.');
       } finally {
@@ -74,23 +71,26 @@ const AdminUserManagementPage = ({ onLogout }) => {
   };
 
   return (
-    <div className="modern-homepage-container">
-      {/* Header Section */}
+    <div className="admin-container">
       <div className="homepage-header">
         <div className="header-content">
           <h1 className="homepage-title">
-            <span className="title-icon">👥</span>
-            Manage Users
+            <span className="title-icon">
+              <LuUsers size={24} strokeWidth={1.5} />
+            </span>
+            Manage users
           </h1>
           <p className="homepage-subtitle">
-            View, edit, and delete user accounts
+            View, edit, and remove user accounts
           </p>
         </div>
       </div>
 
       {error && (
         <div className="error-container">
-          <div className="error-icon">⚠️</div>
+          <div className="error-icon">
+            <LuTriangleAlert size={24} strokeWidth={1.5} />
+          </div>
           <h3 className="error-title">Error</h3>
           <p className="error-message">{error}</p>
         </div>
@@ -98,34 +98,42 @@ const AdminUserManagementPage = ({ onLogout }) => {
 
       {users.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">🤷‍♂️</div>
+          <div className="empty-icon">
+            <LuUsers size={20} strokeWidth={1.5} />
+          </div>
           <h3 className="empty-title">No users found</h3>
           <p className="empty-description">There are no registered users in the system.</p>
         </div>
       ) : (
         <div className="admin-card">
           <div className="overflow-x-auto w-full">
-            <table className="admin-table min-w-full bg-white rounded-lg overflow-hidden shadow text-center mx-auto">
+            <table className="admin-table">
               <thead>
                 <tr>
                   <th>Name</th>
                   <th>Email</th>
                   <th>Contact</th>
                   <th>Role</th>
-                  <th>Actions</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map((user) => (
                   <tr key={user.id}>
-                    <td>{user.name}</td>
-                    <td>{user.email}</td>
-                    <td>{user.contact || 'N/A'}</td>
-                    <td>{user.role}</td>
+                    <td style={{ fontWeight: 500 }}>{user.name}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{user.email}</td>
+                    <td className="font-mono" style={{ fontSize: '13px' }}>
+                      {user.contact || 'N/A'}
+                    </td>
                     <td>
-                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                      <span className="status-badge" style={{ textTransform: 'capitalize' }}>
+                        {user.role}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="flex items-center justify-end gap-2">
                         <button
-                          onClick={() => handleEdit(user)}
+                          onClick={() => setEditingUser(user)}
                           className="admin-btn update"
                         >
                           Edit

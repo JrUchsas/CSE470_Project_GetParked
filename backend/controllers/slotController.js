@@ -22,7 +22,8 @@ const getSlots = async (req, res) => {
 // @route   POST /api/slots
 // @access  Private/Admin
 const createSlot = async (req, res) => {
-  const { location, vehicleType } = req.body;
+  const { location, vehicleType, type } = req.body;
+  const slotType = vehicleType || type;
 
   if (!location) {
     return res.status(400).json({ message: 'Location is required' });
@@ -41,7 +42,7 @@ const createSlot = async (req, res) => {
       data: {
         location,
         status: 'Available',
-        type: vehicleType, // Using 'vehicleType' here
+        type: slotType,
       },
     });
     res.status(201).json(newSlot);
@@ -63,13 +64,13 @@ const updateSlot = async (req, res) => {
       data: {
         ...(location && { location }),
         ...(status && { status }),
-        ...(type && { type }), // Assign 'vehicleType' to 'type' field in Prisma
-        reservedBy: reservedBy === undefined ? undefined : reservedBy,
-        bookingStart: bookingStart === undefined ? undefined : bookingStart,
-        bookingEnd: bookingEnd === undefined ? undefined : bookingEnd,
-        ...(vehicleId && { vehicleId }),
+        ...(type && { type }),
+        reservedBy: reservedBy === undefined ? undefined : (reservedBy || null),
+        bookingStart: bookingStart === undefined ? undefined : (bookingStart ? new Date(bookingStart) : null),
+        bookingEnd: bookingEnd === undefined ? undefined : (bookingEnd ? new Date(bookingEnd) : null),
+        vehicleId: vehicleId === undefined ? undefined : (vehicleId || null),
       },
-      include: { user: true },
+      include: { user: true, vehicle: true },
     });
     res.json(updatedSlot);
   } catch (error) {

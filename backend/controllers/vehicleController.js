@@ -1,21 +1,28 @@
 const { PrismaClient } = require('@prisma/client');
+const { calculateParkingCharges } = require('./parkingController');
 const prisma = new PrismaClient();
 
 // Create a new vehicle
 const createVehicle = async (req, res) => {
   const { licensePlate, model, color, type, ownerId } = req.body;
+  if (!licensePlate || !model || !color || !type || !ownerId) {
+    return res.status(400).json({ error: 'All vehicle fields are required' });
+  }
   try {
     const newVehicle = await prisma.vehicle.create({
       data: {
-        licensePlate,
-        model,
-        color,
+        licensePlate: licensePlate.trim(),
+        model: model.trim(),
+        color: color.trim(),
         type,
         owner: { connect: { id: ownerId } },
       },
     });
     res.status(201).json(newVehicle);
   } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'A vehicle with this license plate already exists' });
+    }
     res.status(500).json({ error: 'Failed to create vehicle' });
   }
 };
@@ -56,25 +63,60 @@ const updateVehicle = async (req, res) => {
 
       for (const session of activeParkingSessions) {
         if (session.slot && session.slot.type !== type) {
-          // Type mismatch: close the reservation
+          // Type mismatch: close the session cleanly using the standard fee calculation
           const checkOutTime = new Date();
-          const checkInTime = new Date(session.checkInTime);
-          const duration = Math.ceil((checkOutTime - checkInTime) / (1000 * 60)); // Duration in minutes
-          const fee = Math.ceil(duration / 60); // $1 per hour, rounded up
+          const {
+            durationMinutes,
+            finalCalculatedFee,
+            violationType,
+            penaltyFee,
+          } = calculateParkingCharges(
+            existingVehicle.type,
+            session.checkInTime,
+            checkOutTime,
+            session.slot.bookingEnd
+          );
 
           await prisma.parkingSession.update({
             where: { id: session.id },
             data: {
               checkOutTime,
-              duration,
-              fee,
+              duration: durationMinutes,
+              fee: finalCalculatedFee,
             },
           });
 
-          // Set the slot status back to Available
+          await prisma.reservationHistory.create({
+            data: {
+              userId: existingVehicle.ownerId,
+              slotId: session.slot.id,
+              vehicleId: existingVehicle.id,
+              slotLocation: session.slot.location,
+              vehiclePlate: licensePlate || existingVehicle.licensePlate,
+              vehicleModel: model || existingVehicle.model,
+              vehicleType: existingVehicle.type,
+              reservedStart: session.slot.bookingStart || session.checkInTime,
+              reservedEnd: session.slot.bookingEnd || checkOutTime,
+              checkInTime: session.checkInTime,
+              checkOutTime,
+              duration: durationMinutes,
+              fee: finalCalculatedFee,
+              paymentStatus: 'Not Paid',
+              violationType,
+              penaltyFee,
+            },
+          });
+
+          // Clear the slot back to Available
           await prisma.slot.update({
             where: { id: session.slot.id },
-            data: { status: 'Available' },
+            data: {
+              status: 'Available',
+              reservedBy: null,
+              vehicleId: null,
+              bookingStart: null,
+              bookingEnd: null,
+            },
           });
 
           message += ` Reservation for slot ${session.slot.location} was closed due to vehicle type mismatch.`;
@@ -93,6 +135,9 @@ const updateVehicle = async (req, res) => {
     });
     res.json({ ...updatedVehicle, message });
   } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ error: 'A vehicle with this license plate already exists' });
+    }
     res.status(500).json({ error: 'Failed to update vehicle' });
   }
 };

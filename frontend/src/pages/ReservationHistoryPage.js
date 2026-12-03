@@ -1,7 +1,22 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getReservationHistoryByUser, leaveFeedback } from '../services/api';
+import {
+  LuClipboardList,
+  LuCar,
+  LuClock,
+  LuTriangleAlert,
+  LuDownload,
+  LuStar,
+  LuCreditCard,
+} from 'react-icons/lu';
+import {
+  getReservationHistoryByUser,
+  leaveFeedback,
+  getPaymentInvoiceByReservationId,
+} from '../services/api';
+import { downloadInvoice } from '../utils/invoiceDownload';
 import FeedbackModal from '../components/FeedbackModal';
+import { BayPlate, formatVehicleType } from '../components/VehicleIcons';
 import '../styles/custom-styles.css';
 
 const ReservationHistoryPage = () => {
@@ -29,31 +44,31 @@ const ReservationHistoryPage = () => {
 
   const handleFeedbackSubmit = async (feedbackData) => {
     await leaveFeedback(feedbackData);
-    // Refresh the history to show that feedback has been submitted
-    const fetchReservationHistory = async () => {
-      if (!user || !user.id) {
-        return;
-      }
-      setLoading(true);
-      setError('');
-      try {
-        const history = await getReservationHistoryByUser(user.id);
-        setReservationHistory(history || []);
-      } catch (err) {
-        setError(`Failed to load reservation history: ${err.message}`);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchReservationHistory();
+    if (!user || !user.id) return;
+    setLoading(true);
+    setError('');
+    try {
+      const history = await getReservationHistoryByUser(user.id);
+      setReservationHistory(history || []);
+    } catch (err) {
+      setError(`Failed to load reservation history: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     const loggedInUser = localStorage.getItem('user');
     if (loggedInUser) {
-      const foundUser = JSON.parse(loggedInUser);
-      setUser(foundUser);
+      try {
+        const foundUser = JSON.parse(loggedInUser);
+        setUser(foundUser);
+      } catch (e) {
+        localStorage.removeItem('user');
+        setLoading(false);
+      }
     } else {
+      setLoading(false);
     }
   }, []);
 
@@ -86,7 +101,7 @@ const ReservationHistoryPage = () => {
       day: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      hour12: true
+      hour12: true,
     });
   };
 
@@ -102,7 +117,7 @@ const ReservationHistoryPage = () => {
       <div className="modern-homepage-container">
         <div className="loading-container">
           <div className="loading-spinner-modern"></div>
-          <span className="loading-text">Loading reservation history...</span>
+          <span className="loading-text">Loading reservation history</span>
         </div>
       </div>
     );
@@ -112,13 +127,12 @@ const ReservationHistoryPage = () => {
     return (
       <div className="modern-homepage-container">
         <div className="error-container">
-          <div className="error-icon">⚠️</div>
+          <div className="error-icon">
+            <LuTriangleAlert size={24} strokeWidth={1.5} />
+          </div>
           <h3 className="error-title">Error loading history</h3>
           <p className="error-message">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="retry-button"
-          >
+          <button onClick={() => window.location.reload()} className="retry-button">
             Retry
           </button>
         </div>
@@ -128,25 +142,28 @@ const ReservationHistoryPage = () => {
 
   return (
     <div className="modern-homepage-container">
-      {/* Header Section */}
       <div className="homepage-header">
         <div className="header-content">
           <h1 className="homepage-title">
-            <span className="title-icon">📋</span>
-            Reservation History
+            <span className="title-icon">
+              <LuClipboardList size={24} strokeWidth={1.5} />
+            </span>
+            Reservation history
           </h1>
           <p className="homepage-subtitle">
-            View your completed parking sessions and transaction history
+            Completed parking sessions, fee breakdowns, and downloadable invoices
           </p>
         </div>
       </div>
 
       {reservationHistory.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">📋</div>
-          <h3 className="empty-state-title">No reservation history found</h3>
+          <div className="empty-state-icon">
+            <LuClipboardList size={20} strokeWidth={1.5} />
+          </div>
+          <h3 className="empty-state-title">No reservation history</h3>
           <p className="empty-state-description">
-            Your completed parking sessions will appear here.
+            Your completed parking sessions will appear here after check-out.
           </p>
         </div>
       ) : (
@@ -155,40 +172,35 @@ const ReservationHistoryPage = () => {
             <div key={history.id} className="history-card">
               <div className="history-card-header">
                 <div className="history-location">
-                  <span className="location-icon">P</span>
-                  <div>
-                    <h3 className="history-title">{history.slotLocation}</h3>
-                    <p className="history-subtitle">
-                      Completed on {formatDateTime(history.checkOutTime)}
-                    </p>
-                  </div>
+                  <BayPlate code={history.slotLocation} />
+                  <p className="history-subtitle">
+                    Completed {formatDateTime(history.checkOutTime)}
+                  </p>
                 </div>
                 <div className="history-status">
-                  <span className="status-badge completed">
-                    Completed
-                  </span>
-                  {history.paymentStatus === "Paid" ? (
-                    <span className="status-badge paid">
-                      Paid
-                    </span>
-                  ) : (
-                    <span className="status-badge not-paid">
-                      Not Paid
-                    </span>
+                  {history.fee != null && (
+                    <span className="status-badge tabular-nums">{history.fee} Taka</span>
                   )}
+                  <span
+                    className={`status-badge ${
+                      history.paymentStatus === 'Paid' ? 'paid' : 'not-paid'
+                    }`}
+                  >
+                    {history.paymentStatus === 'Paid' ? 'Paid' : 'Not paid'}
+                  </span>
                 </div>
               </div>
 
               <div className="history-card-content">
-                <div className="vehicle-section">
+                <div>
                   <h4 className="section-subtitle">
-                    <span className="vehicle-icon">🚗</span>
-                    Vehicle Details
+                    <LuCar size={15} strokeWidth={1.5} className="ui-icon" />
+                    <span>Vehicle</span>
                   </h4>
                   <div className="detail-grid">
                     <div className="detail-item">
-                      <span className="detail-label">License Plate</span>
-                      <span className="detail-value">{history.vehiclePlate}</span>
+                      <span className="detail-label">License plate</span>
+                      <span className="detail-value font-mono">{history.vehiclePlate}</span>
                     </div>
                     <div className="detail-item">
                       <span className="detail-label">Model</span>
@@ -196,21 +208,21 @@ const ReservationHistoryPage = () => {
                     </div>
                     <div className="detail-item">
                       <span className="detail-label">Type</span>
-                      <span className="detail-value capitalize">{history.vehicleType}</span>
+                      <span className="detail-value">{formatVehicleType(history.vehicleType)}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="timing-section">
+                <div>
                   <h4 className="section-subtitle">
-                    <span className="timing-icon">⏰</span>
-                    Timing Details
+                    <LuClock size={15} strokeWidth={1.5} className="ui-icon" />
+                    <span>Timing</span>
                   </h4>
                   <div className="detail-grid">
                     <div className="detail-item">
-                      <span className="detail-label">Reserved</span>
+                      <span className="detail-label">Reserved window</span>
                       <span className="detail-value text-xs">
-                        {formatDateTime(history.reservedStart)} - {formatDateTime(history.reservedEnd)}
+                        {formatDateTime(history.reservedStart)} — {formatDateTime(history.reservedEnd)}
                       </span>
                     </div>
                     <div className="detail-item">
@@ -231,30 +243,35 @@ const ReservationHistoryPage = () => {
 
               {history.violationType && (
                 <div className="violation-section">
-                  <h4 className="section-subtitle text-red-700">
-                    <span className="vehicle-icon">⚠️</span>
-                    Violation Reported
+                  <h4 className="section-subtitle" style={{ color: 'var(--status-occupied)', marginBottom: 8 }}>
+                    <LuTriangleAlert size={15} strokeWidth={1.5} />
+                    <span>Violation recorded</span>
                   </h4>
                   <div className="detail-grid">
                     <div className="detail-item">
                       <span className="detail-label">Type</span>
-                      <span className="detail-value font-semibold text-red-800">{history.violationType}</span>
+                      <span className="detail-value" style={{ color: 'var(--status-occupied)' }}>
+                        {history.violationType}
+                      </span>
                     </div>
                     <div className="detail-item">
-                      <span className="detail-label">Penalty Fee</span>
-                      <span className="detail-value font-semibold text-red-800">{history.penaltyFee} Taka</span>
+                      <span className="detail-label">Penalty fee</span>
+                      <span className="detail-value" style={{ color: 'var(--status-occupied)' }}>
+                        {history.penaltyFee || 0} Taka
+                      </span>
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="history-card-footer flex justify-end space-x-2">
-                {history.paymentStatus !== "Paid" && history.fee ? (
+              <div className="history-card-footer">
+                {history.paymentStatus !== 'Paid' && history.fee ? (
                   <button
                     className="pay-now-button"
                     onClick={() => handlePayment(history.id)}
                   >
-                    Pay Now
+                    <LuCreditCard size={15} strokeWidth={1.5} />
+                    <span>Pay {history.fee} Taka</span>
                   </button>
                 ) : (
                   <>
@@ -263,15 +280,24 @@ const ReservationHistoryPage = () => {
                         className="leave-feedback-button"
                         onClick={() => handleFeedbackClick(history)}
                       >
-                        Leave Feedback
+                        <LuStar size={15} strokeWidth={1.5} />
+                        <span>Leave feedback</span>
                       </button>
                     )}
                     {history.paymentStatus === 'Paid' && (
                       <button
                         className="download-invoice-button"
-                        onClick={() => alert(`Downloading invoice for ${history.id}`)} // Placeholder
+                        onClick={async () => {
+                          try {
+                            const invoice = await getPaymentInvoiceByReservationId(history.id);
+                            downloadInvoice(invoice);
+                          } catch (err) {
+                            alert('Could not fetch invoice details for download.');
+                          }
+                        }}
                       >
-                        Download Invoice
+                        <LuDownload size={15} strokeWidth={1.5} />
+                        <span>Download invoice</span>
                       </button>
                     )}
                   </>
@@ -283,7 +309,7 @@ const ReservationHistoryPage = () => {
       )}
 
       {isFeedbackModalOpen && selectedHistory && (
-        <FeedbackModal 
+        <FeedbackModal
           reservation={selectedHistory}
           onClose={handleFeedbackClose}
           onSubmit={handleFeedbackSubmit}

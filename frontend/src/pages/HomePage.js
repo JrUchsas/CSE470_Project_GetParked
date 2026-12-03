@@ -1,14 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getSlots, updateSlot, checkIn, getReservationHistoryByUser, getVehiclesByOwner, getShareRequests } from '../services/api';
+import {
+  LuUser,
+  LuClock,
+  LuArrowRight,
+  LuCircleOff,
+  LuCircleCheck,
+  LuCar,
+  LuSquareParking,
+} from 'react-icons/lu';
+import {
+  getSlots,
+  updateSlot,
+  checkIn,
+  getReservationHistoryByUser,
+  getVehiclesByOwner,
+  getShareRequests,
+} from '../services/api';
 import SlotModal from '../components/SlotModal';
 import ShareRequestModal from '../components/ShareRequestModal';
 import CheckInConfirmationModal from '../components/CheckInConfirmationModal';
 import ErrorModal from '../components/ErrorModal';
-import ShareRequestNotificationModal from '../components/ShareRequestNotificationModal'; // New Import
-import { getVehicleIcon, formatVehicleType } from '../components/VehicleIcons';
+import ShareRequestNotificationModal from '../components/ShareRequestNotificationModal';
+import { getVehicleIcon, formatVehicleType, BayPlate } from '../components/VehicleIcons';
 import ViolationNotificationModal from '../components/ViolationNotificationModal';
-
 
 const HomePage = ({ user }) => {
   const navigate = useNavigate();
@@ -37,28 +52,29 @@ const HomePage = ({ user }) => {
           setHasViolation(unpaidViolation);
           setIsViolationModalOpen(unpaidViolation);
         } catch (err) {
+          // Non-blocking check
         }
       }
     };
-
     checkViolations();
   }, [user]);
 
-  useEffect(() => {
-    const fetchSlots = async () => {
-      try {
-        setLoading(true);
-        const data = await getSlots();
-        setSlots(data);
-        setError('');
-      } catch (err) {
-        setError('Failed to fetch parking slots. Is the backend server running?');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSlots();
+  const fetchSlots = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await getSlots();
+      setSlots(data);
+      setError('');
+    } catch (err) {
+      setError('Failed to fetch parking slots. Check that the backend server is running.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchSlots();
+  }, [fetchSlots]);
 
   useEffect(() => {
     const fetchUserVehicles = async () => {
@@ -67,14 +83,14 @@ const HomePage = ({ user }) => {
           const vehicles = await getVehiclesByOwner(user.id);
           setUserVehicles(vehicles);
         } catch (err) {
+          // Non-blocking check
         }
       }
     };
     fetchUserVehicles();
-  }, [user]); // Dependency on user to refetch if user changes
+  }, [user]);
 
-  // Fetch pending share requests for the current user
-  const fetchPendingShareRequests = async () => {
+  const fetchPendingShareRequests = useCallback(async () => {
     if (user?.id) {
       try {
         const allRequests = await getShareRequests();
@@ -82,38 +98,28 @@ const HomePage = ({ user }) => {
           (req) => req.originalUserId === user.id && req.status === 'PENDING'
         );
         setPendingShareRequests(requestsForMe);
-        if (requestsForMe.length > 0) {
-          setCurrentShareRequest(requestsForMe[0]);
-        } else {
-          setCurrentShareRequest(null);
-        }
+        setCurrentShareRequest(requestsForMe.length > 0 ? requestsForMe[0] : null);
       } catch (err) {
+        // Non-blocking check
       }
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchPendingShareRequests();
-  }, [user]); // Refetch when user changes
+  }, [fetchPendingShareRequests]);
 
-  // Function to handle closing the notification modal and showing next if any
   const handleCloseShareNotification = () => {
-    setPendingShareRequests((prevRequests) => prevRequests.slice(1)); // Remove the current one
+    setPendingShareRequests((prevRequests) => prevRequests.slice(1));
   };
 
   useEffect(() => {
-    if (pendingShareRequests.length > 0) {
-      setCurrentShareRequest(pendingShareRequests[0]);
-    } else {
-      setCurrentShareRequest(null);
-    }
+    setCurrentShareRequest(pendingShareRequests.length > 0 ? pendingShareRequests[0] : null);
   }, [pendingShareRequests]);
 
-  // Only show available slots
   const availableSlots = slots.filter((slot) => slot.status === 'Available');
   const reservedSlots = slots.filter((slot) => slot.status === 'Reserved');
 
-  // Reserve a slot
   const handleReserve = async (slot, bookingStart, bookingEnd, selectedVehicleId) => {
     if (!user) return;
     setActionLoading(true);
@@ -128,13 +134,12 @@ const HomePage = ({ user }) => {
       setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
       setSelectedSlot(null);
     } catch (err) {
-      alert('Failed to reserve slot.');
+      setError('Failed to reserve slot.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Cancel reservation
   const handleCancel = async (slot) => {
     if (!user) return;
     setActionLoading(true);
@@ -142,76 +147,61 @@ const HomePage = ({ user }) => {
       const updated = await updateSlot(slot.id, {
         status: 'Available',
         reservedBy: null,
+        vehicleId: null,
         bookingStart: null,
-        bookingEnd: null
+        bookingEnd: null,
       });
       setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
       setSelectedSlot(null);
     } catch (err) {
-      alert('Failed to cancel reservation.');
+      setError('Failed to cancel reservation.');
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Check In - Show confirmation modal
   const handleCheckIn = (slot) => {
     if (!user) return;
     setCheckInSlot(slot);
-    setSelectedSlot(null); // Close the slot modal
+    setSelectedSlot(null);
   };
 
-  // Confirm Check In - Actually perform the check-in
   const handleConfirmCheckIn = async (slot) => {
     if (!user) return;
     setActionLoading(true);
     try {
-
-      // Call the check-in API with the vehicle from the slot reservation
-      const checkInResult = await checkIn({ vehicleId: slot.vehicleId, slotId: slot.id });
-
-      // Refresh the slots data to get the updated status
+      await checkIn({ vehicleId: slot.vehicleId, slotId: slot.id });
       const updatedSlots = await getSlots();
       setSlots(updatedSlots);
       setCheckInSlot(null);
-
-      alert('Checked in successfully!');
-      // Navigate to entry/exit page to show the occupied slot
       navigate('/entry-exit');
     } catch (err) {
+      setCheckInSlot(null);
       setError(`Failed to check in: ${err.response?.data?.error || err.message}`);
     } finally {
       setActionLoading(false);
     }
   };
 
-  // Calculate statistics
-  const availableCount = slots.filter(slot => slot.status === 'Available').length;
-  const reservedCount = slots.filter(slot => slot.status === 'Reserved').length;
-  const occupiedCount = slots.filter(slot => slot.status === 'Occupied').length;
+  const availableCount = availableSlots.length;
+  const reservedCount = reservedSlots.length;
+  const occupiedCount = slots.filter((slot) => slot.status === 'Occupied').length;
   const totalSlots = slots.length;
 
-  // Scroll to section function
   const scrollToSection = (sectionId) => {
     const element = document.getElementById(sectionId);
     if (element) {
-      element.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      });
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
   return (
     <div className="modern-homepage-container">
-      {/* Header Section */}
       <div className="homepage-header">
         <div className="header-content">
-          <h1 className="homepage-title">
-            GetParked Dashboard
-          </h1>
+          <h1 className="homepage-title">Parking bays</h1>
           <p className="homepage-subtitle">
-            Welcome back, {user?.name}! Find and manage your parking spots.
+            Browse available bays, manage active reservations, or request a shared slot
           </p>
         </div>
       </div>
@@ -227,34 +217,41 @@ const HomePage = ({ user }) => {
         />
       )}
 
-      {/* Statistics Cards */}
       <div className="stats-grid">
-        <div className="stat-card available clickable" onClick={() => scrollToSection('available-slots')}>
-          <div className="stat-icon">🟢</div>
+        <div className="stat-card accent-available clickable" onClick={() => scrollToSection('available-slots')}>
           <div className="stat-content">
+            <span className="stat-label">Available bays</span>
             <div className="stat-number">{availableCount}</div>
-            <div className="stat-label">Available</div>
+          </div>
+          <div className="stat-icon-badge available" aria-hidden="true">
+            <LuCircleCheck size={18} strokeWidth={1.75} />
           </div>
         </div>
-        <div className="stat-card reserved clickable" onClick={() => scrollToSection('reserved-slots')}>
-          <div className="stat-icon">🟡</div>
+        <div className="stat-card accent-reserved clickable" onClick={() => scrollToSection('reserved-slots')}>
           <div className="stat-content">
+            <span className="stat-label">Reserved bays</span>
             <div className="stat-number">{reservedCount}</div>
-            <div className="stat-label">Reserved</div>
+          </div>
+          <div className="stat-icon-badge reserved" aria-hidden="true">
+            <LuClock size={18} strokeWidth={1.75} />
           </div>
         </div>
-        <div className="stat-card occupied clickable" onClick={() => scrollToSection('occupied-slots')}>
-          <div className="stat-icon">🔴</div>
+        <div className="stat-card accent-occupied clickable" onClick={() => scrollToSection('occupied-slots')}>
           <div className="stat-content">
+            <span className="stat-label">Occupied bays</span>
             <div className="stat-number">{occupiedCount}</div>
-            <div className="stat-label">Occupied</div>
+          </div>
+          <div className="stat-icon-badge occupied" aria-hidden="true">
+            <LuCar size={18} strokeWidth={1.75} />
           </div>
         </div>
-        <div className="stat-card total clickable" onClick={() => scrollToSection('available-slots')}>
-          <div className="stat-icon">📊</div>
+        <div className="stat-card accent-total clickable" onClick={() => scrollToSection('available-slots')}>
           <div className="stat-content">
+            <span className="stat-label">Total capacity</span>
             <div className="stat-number">{totalSlots}</div>
-            <div className="stat-label">Total Slots</div>
+          </div>
+          <div className="stat-icon-badge total" aria-hidden="true">
+            <LuSquareParking size={18} strokeWidth={1.75} />
           </div>
         </div>
       </div>
@@ -262,7 +259,7 @@ const HomePage = ({ user }) => {
       {loading && (
         <div className="loading-container">
           <div className="loading-spinner-modern"></div>
-          <span className="loading-text">Loading parking slots...</span>
+          <span className="loading-text">Loading parking bays</span>
         </div>
       )}
 
@@ -273,47 +270,37 @@ const HomePage = ({ user }) => {
         />
       )}
 
-      {/* Available Slots Section */}
       {!loading && availableSlots.length > 0 && (
         <div id="available-slots" className="slots-section">
           <div className="section-header">
             <h2 className="section-title">
-              <span className="section-icon">🟢</span>
-              Available Parking Slots
+              <span className="bay-dot available" />
+              Available bays
             </h2>
-            <div className="section-badge">{availableSlots.length} slots</div>
+            <span className="section-count">{availableSlots.length} bays</span>
           </div>
           <div className="modern-slot-grid">
             {availableSlots.map((slot) => (
               <div
                 key={slot.id}
-                className="modern-slot-card available-slot"
+                className="modern-slot-card available-card"
                 onClick={() => setSelectedSlot(slot)}
               >
                 <div className="slot-card-header">
-                  <div className="slot-location">
-                    <span className="location-icon">P</span>
-                    {slot.location}
-                  </div>
-                  <div className="slot-status-indicator available">
-                    <span className="status-dot"></span>
-                    Available
-                  </div>
+                  <BayPlate code={slot.location} status={slot.status} />
+                  <span className="slot-pill available">Available</span>
                 </div>
                 <div className="slot-card-body">
-                  <div className="slot-type">
+                  <div className="slot-type-chip">
                     <span className="type-icon">
-                      {getVehicleIcon(slot.type || 'car', 'slot-card-icon')}
+                      {getVehicleIcon(slot.type || 'car')}
                     </span>
-                    {formatVehicleType(slot.type || 'car')}
+                    <span>{formatVehicleType(slot.type || 'car')}</span>
                   </div>
-
                 </div>
                 <div className="slot-card-footer">
-                  <div className="reserve-button">
-                    <span>Reserve Now</span>
-                    <span className="arrow">→</span>
-                  </div>
+                  <span>Reserve bay</span>
+                  <LuArrowRight size={15} strokeWidth={1.5} />
                 </div>
               </div>
             ))}
@@ -323,81 +310,74 @@ const HomePage = ({ user }) => {
 
       {!loading && availableSlots.length === 0 && (
         <div id="available-slots" className="empty-state">
-          <div className="empty-icon">🚫</div>
-          <h3 className="empty-title">No Available Slots</h3>
-          <p className="empty-description">All parking slots are currently occupied or reserved. Check back later!</p>
+          <div className="empty-icon">
+            <LuCircleOff size={20} strokeWidth={1.5} />
+          </div>
+          <h3 className="empty-title">No available bays</h3>
+          <p className="empty-description">
+            All parking bays are currently reserved or occupied. You can request a share on a reserved bay below.
+          </p>
         </div>
       )}
 
-      {/* Occupied Slots Placeholder Section */}
-      <div id="occupied-slots" className="slots-section" style={{ paddingTop: '1rem' }}>
-        {/* This section can be expanded later to show occupied slots */}
-      </div>
-      {/* Reserved Slots Section */}
+      <div id="occupied-slots" />
+
       {!loading && reservedSlots.length > 0 && (
         <div id="reserved-slots" className="slots-section">
           <div className="section-header">
             <h2 className="section-title">
-              <span className="section-icon">🟡</span>
-              Reserved Slots
+              <span className="bay-dot reserved" />
+              Reserved bays
             </h2>
-            <div className="section-badge">{reservedSlots.length} slots</div>
+            <span className="section-count">{reservedSlots.length} bays</span>
           </div>
           <div className="modern-slot-grid">
             {reservedSlots.map((slot) => (
               <div
                 key={slot.id}
-                className="modern-slot-card reserved-slot"
+                className="modern-slot-card reserved-card"
                 onClick={() => setSelectedSlot(slot)}
               >
                 <div className="slot-card-header">
-                  <div className="slot-location">
-                    <span className="location-icon">P</span>
-                    {slot.location}
-                  </div>
-                  <div className="slot-status-indicator reserved">
-                    <span className="status-dot"></span>
-                    Reserved
-                  </div>
+                  <BayPlate code={slot.location} status={slot.status} />
+                  <span className="slot-pill reserved">Reserved</span>
                 </div>
                 <div className="slot-card-body">
-                  <div className="slot-type">
+                  <div className="slot-type-chip">
                     <span className="type-icon">
-                      {getVehicleIcon(slot.type || 'car', 'slot-card-icon')}
+                      {getVehicleIcon(slot.type || 'car')}
                     </span>
-                    {formatVehicleType(slot.type || 'car')}
+                    <span>{formatVehicleType(slot.type || 'car')}</span>
                   </div>
                   <div className="reservation-details">
                     <div className="reserved-by">
-                      <span className="user-icon">👤</span>
-                      {slot.user?.name || 'Unknown User'}
+                      <LuUser size={14} strokeWidth={1.5} className="ui-icon" />
+                      <span>{slot.user?.name || 'Unknown driver'}</span>
                     </div>
                     {slot.bookingStart && (
-                      <div className="booking-time">
-                        <span className="time-icon">⏰</span>
-                        {new Date(slot.bookingStart).toLocaleDateString()}
+                      <div className="booking-time tabular-nums">
+                        <LuClock size={14} strokeWidth={1.5} className="ui-icon" />
+                        <span>{new Date(slot.bookingStart).toLocaleDateString()}</span>
                       </div>
                     )}
                   </div>
                 </div>
                 <div className="slot-card-footer">
-                  <div className="manage-button">
-                    <span>Manage Reservation</span>
-                    <span className="arrow">→</span>
-                  </div>
+                  <span>{slot.reservedBy === user?.id ? 'Manage reservation' : 'View details'}</span>
+                  <LuArrowRight size={15} strokeWidth={1.5} />
                 </div>
               </div>
             ))}
           </div>
         </div>
       )}
-      {/* Slot Modal */}
+
       {selectedSlot && (
         <div className="modern-modal-overlay">
           <SlotModal
             slot={selectedSlot}
             user={user}
-            userVehicles={userVehicles} // New prop
+            userVehicles={userVehicles}
             onClose={() => setSelectedSlot(null)}
             onReserve={handleReserve}
             onCancel={handleCancel}
@@ -407,15 +387,14 @@ const HomePage = ({ user }) => {
               setSlotToShare(slot);
               setIsShareRequestModalOpen(true);
             }}
-            pendingShareRequests={pendingShareRequests} // Pass pending share requests
+            pendingShareRequests={pendingShareRequests}
             onViewShareRequestNotification={(request) => {
               setCurrentShareRequest(request);
-            }} // Handle viewing a specific share request
+            }}
           />
         </div>
       )}
 
-      {/* Check-In Confirmation Modal */}
       {checkInSlot && (
         <div className="modern-modal-overlay checkin-modal-overlay">
           <CheckInConfirmationModal
@@ -432,7 +411,7 @@ const HomePage = ({ user }) => {
           <ShareRequestModal
             slot={slotToShare}
             requesterId={user.id}
-            originalUserId={slotToShare.reservedBy} // Pass the original user ID
+            originalUserId={slotToShare.reservedBy}
             onClose={() => {
               setIsShareRequestModalOpen(false);
               setSlotToShare(null);
@@ -441,13 +420,15 @@ const HomePage = ({ user }) => {
         </div>
       )}
 
-      {/* Share Request Notification Modal */}
       {currentShareRequest && (
         <div className="modern-modal-overlay">
           <ShareRequestNotificationModal
             request={currentShareRequest}
             onClose={handleCloseShareNotification}
-            onUpdateRequests={fetchPendingShareRequests} // Callback to refresh the list after action
+            onUpdateRequests={() => {
+              fetchPendingShareRequests();
+              fetchSlots();
+            }}
           />
         </div>
       )}

@@ -87,12 +87,14 @@ const DateTimePicker = ({
   useEffect(() => {
     if (value) {
       const date = new Date(value);
-      setSelectedDate(getLocalDateString(date));
-      setSelectedTime(date.toTimeString().slice(0, 5));
-    } else {
-      setSelectedDate('');
-      setSelectedTime('');
+      if (!isNaN(date.getTime())) {
+        setSelectedDate(getLocalDateString(date));
+        setSelectedTime(date.toTimeString().slice(0, 5));
+        return;
+      }
     }
+    setSelectedDate('');
+    setSelectedTime('');
   }, [value, getLocalDateString]);
 
   // Close dropdown when clicking outside or pressing Escape
@@ -272,18 +274,18 @@ const DateTimePicker = ({
 
   const handleTodayClick = () => {
     const today = new Date();
-    const dateStr = getLocalDateString(today);
     // Round to next 15-minute interval
     const minutes = today.getMinutes();
     const roundedMinutes = Math.ceil(minutes / 15) * 15;
     const roundedTime = new Date(today);
     roundedTime.setMinutes(roundedMinutes, 0, 0);
+    const dateStr = getLocalDateString(roundedTime);
     const timeStr = roundedTime.toTimeString().slice(0, 5);
 
     setSelectedDate(dateStr);
     setSelectedTime(timeStr);
     onChange(`${dateStr}T${timeStr}`);
-    setCurrentMonth(today);
+    setCurrentMonth(roundedTime);
   };
 
   const getDaysInMonth = () => {
