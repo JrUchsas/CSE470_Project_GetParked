@@ -11,19 +11,37 @@ const SAMPLE_BAYS = [
   { code: 'C-02', status: 'occupied', label: 'Van' },
 ];
 
+const EMPTY_FORM = {
+  name: '',
+  email: '',
+  contact: '',
+  password: '',
+};
+
 const AuthPage = ({ onLogin }) => {
   const [isLoginView, setIsLoginView] = useState(true);
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    contact: '',
-    password: '',
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [fieldsUnlocked, setFieldsUnlocked] = useState(false);
 
   const { name, email, contact, password } = formData;
+
+  const unlockField = (e) => {
+    e.currentTarget.readOnly = false;
+    if (!fieldsUnlocked) {
+      setFieldsUnlocked(true);
+    }
+  };
+
+  const handleToggleMode = () => {
+    setIsLoginView((prev) => !prev);
+    setFormData(EMPTY_FORM);
+    setShowPassword(false);
+    setError('');
+    setFieldsUnlocked(false);
+  };
 
   const onChange = (e) =>
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -40,7 +58,9 @@ const AuthPage = ({ onLogin }) => {
         await signupUser({ name, email, contact, password });
         alert('Account created. Sign in to continue.');
         setIsLoginView(true);
-        setFormData({ name: '', email: '', contact: '', password: '' });
+        setFormData(EMPTY_FORM);
+        setShowPassword(false);
+        setFieldsUnlocked(false);
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to sign in. Please try again.');
@@ -95,19 +115,28 @@ const AuthPage = ({ onLogin }) => {
               : 'Register a driver account to reserve parking bays'}
           </p>
 
-          <form className="auth-form" onSubmit={onSubmit}>
+          <form
+            key={isLoginView ? 'login' : 'signup'}
+            className="auth-form"
+            onSubmit={onSubmit}
+            autoComplete="off"
+          >
             {!isLoginView && (
               <div className="auth-field">
-                <label className="auth-label" htmlFor="auth-name">
+                <label className="auth-label" htmlFor="signup-name">
                   <LuUser size={15} strokeWidth={1.5} className="ui-icon" />
                   <span>Full name</span>
                 </label>
                 <input
-                  id="auth-name"
+                  id="signup-name"
                   type="text"
                   name="name"
                   value={name}
                   onChange={onChange}
+                  autoComplete="off"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={unlockField}
+                  onMouseDown={unlockField}
                   required
                   className="auth-input"
                 />
@@ -115,16 +144,20 @@ const AuthPage = ({ onLogin }) => {
             )}
 
             <div className="auth-field">
-              <label className="auth-label" htmlFor="auth-email">
+              <label className="auth-label" htmlFor={isLoginView ? 'login-email' : 'signup-email'}>
                 <LuMail size={15} strokeWidth={1.5} className="ui-icon" />
                 <span>Email</span>
               </label>
               <input
-                id="auth-email"
+                id={isLoginView ? 'login-email' : 'signup-email'}
                 type="email"
                 name="email"
                 value={email}
                 onChange={onChange}
+                autoComplete="off"
+                readOnly={!fieldsUnlocked}
+                onFocus={unlockField}
+                onMouseDown={unlockField}
                 required
                 className="auth-input"
               />
@@ -132,32 +165,40 @@ const AuthPage = ({ onLogin }) => {
 
             {!isLoginView && (
               <div className="auth-field">
-                <label className="auth-label" htmlFor="auth-contact">
+                <label className="auth-label" htmlFor="signup-contact">
                   <LuPhone size={15} strokeWidth={1.5} className="ui-icon" />
                   <span>Contact number</span>
                 </label>
                 <input
-                  id="auth-contact"
+                  id="signup-contact"
                   type="text"
                   name="contact"
                   value={contact}
                   onChange={onChange}
+                  autoComplete="off"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={unlockField}
+                  onMouseDown={unlockField}
                   className="auth-input"
                 />
               </div>
             )}
 
             <div className="auth-field">
-              <label className="auth-label" htmlFor="auth-password">
+              <label className="auth-label" htmlFor={isLoginView ? 'login-password' : 'signup-password'}>
                 <LuLock size={15} strokeWidth={1.5} className="ui-icon" />
                 <span>Password</span>
               </label>
               <input
-                id="auth-password"
+                id={isLoginView ? 'login-password' : 'signup-password'}
                 type={showPassword ? 'text' : 'password'}
                 name="password"
                 value={password}
                 onChange={onChange}
+                autoComplete="new-password"
+                readOnly={!fieldsUnlocked}
+                onFocus={unlockField}
+                onMouseDown={unlockField}
                 required
                 className="auth-input"
               />
@@ -183,7 +224,7 @@ const AuthPage = ({ onLogin }) => {
 
           <div className="auth-switch">
             {isLoginView ? 'Need an account?' : 'Already have an account?'}
-            <span onClick={() => { setIsLoginView(!isLoginView); setError(''); }}>
+            <span onClick={handleToggleMode}>
               {isLoginView ? 'Create account' : 'Sign in'}
             </span>
           </div>
