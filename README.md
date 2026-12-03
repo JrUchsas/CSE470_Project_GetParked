@@ -93,9 +93,15 @@ Start the backend server:
 npm start
 ```
 
-### 3. Configure & Run Frontend
+### 3. Configure & Run Frontend (or Run Everything Together)
 
-In a second terminal:
+From the repository root, start both backend and frontend together with one command:
+
+```bash
+npm run dev
+```
+
+Or run the frontend separately in a second terminal:
 
 ```bash
 cd frontend

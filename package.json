@@ -1,4 +1,7 @@
 {
+  "scripts": {
+    "dev": "node scripts/dev.js"
+  },
   "devDependencies": {
     "tailwindcss": "^4.1.12"
   }
