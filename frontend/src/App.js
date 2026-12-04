@@ -27,23 +27,20 @@ import './styles/custom-styles.css';
 
 
 
+const getStoredUser = () => {
+  const loggedInUser = localStorage.getItem('user');
+  if (!loggedInUser) return null;
+  try {
+    return JSON.parse(loggedInUser);
+  } catch (e) {
+    localStorage.removeItem('user');
+    return null;
+  }
+};
+
 function App() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(getStoredUser);
   const [showVehicleRegistrationPrompt, setShowVehicleRegistrationPrompt] = useState(false);
-  
-  // Check for user in localStorage on initial load
-  useEffect(() => {
-    const loggedInUser = localStorage.getItem('user');
-    if (loggedInUser) {
-      try {
-        const foundUser = JSON.parse(loggedInUser);
-        setUser(foundUser);
-        checkUserVehicles(foundUser);
-      } catch (e) {
-        localStorage.removeItem('user');
-      }
-    }
-  }, []);
 
   const checkUserVehicles = async (userData) => {
     if (!userData || !userData.id || userData.role === 'admin') {
@@ -58,6 +55,13 @@ function App() {
       // Optionally, handle error by not showing the prompt or showing a generic error
     }
   };
+
+  useEffect(() => {
+    if (user) {
+      checkUserVehicles(user);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleLogin = (userData) => {
     localStorage.setItem('user', JSON.stringify(userData));
@@ -79,7 +83,16 @@ function App() {
         <Header user={user} onLogout={handleLogout} />
         <main className="w-full flex-1">
           <Routes>
-            <Route path="/auth" element={user ? <Navigate to="/" /> : <AuthPage onLogin={handleLogin} />} />
+            <Route
+              path="/auth"
+              element={
+                user ? (
+                  <Navigate to={user.role === 'admin' ? '/admin' : '/'} />
+                ) : (
+                  <AuthPage onLogin={handleLogin} />
+                )
+              }
+            />
             
             <Route path="/" element={user ? <HomePage user={user} /> : <Navigate to="/auth" />} />
             <Route path="/admin" element={user && user.role === 'admin' ? <AdminDashboard onLogout={handleLogout} /> : <Navigate to="/" />} />
@@ -94,7 +107,7 @@ function App() {
             <Route path="/entry-exit" element={user ? <EntryExitPage /> : <Navigate to="/auth" />} />
             <Route path="/reservation-history" element={user ? <ReservationHistoryPage /> : <Navigate to="/auth" />} />
             <Route path="/payment/:id" element={user ? <PaymentPage /> : <Navigate to="/auth" />} />
-            <Route path="*" element={<Navigate to="/" />} /> {/* Catch-all for unknown routes */}
+            <Route path="*" element={<Navigate to={user?.role === 'admin' ? '/admin' : '/'} />} /> {/* Catch-all for unknown routes */}
           </Routes>
         </main>
 
