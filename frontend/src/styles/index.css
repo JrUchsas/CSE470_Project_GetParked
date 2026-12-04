@@ -3,16 +3,15 @@
 @source "..";
 
 :root {
-  --bg-page: rgba(238, 242, 255, 0.52);
-  --bg-card: rgba(255, 255, 255, 0.64);
-  --bg-raised: rgba(248, 250, 252, 0.56);
-  --bg-hover: rgba(241, 245, 249, 0.76);
+  --bg-page: #eef2ff;
+  --bg-card: rgba(255, 255, 255, 0.92);
+  --bg-raised: rgba(248, 250, 252, 0.94);
+  --bg-hover: rgba(241, 245, 249, 0.96);
 
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --glass-bg-strong: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.68);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.82);
-  --glass-blur: blur(12px) saturate(145%);
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-bg-strong: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(226, 232, 240, 0.9);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 
   --border-hairline: rgba(203, 213, 225, 0.65);
   --border-strong: rgba(148, 163, 184, 0.6);
@@ -64,25 +63,16 @@ body {
   line-height: 1.5;
   color: var(--text-primary);
   background-color: #eaf0ff;
+  background-image:
+    radial-gradient(620px circle at 4% 6%, rgba(37, 99, 235, 0.20) 0%, transparent 65%),
+    radial-gradient(560px circle at 96% 8%, rgba(14, 165, 233, 0.18) 0%, transparent 65%),
+    radial-gradient(620px circle at 84% 92%, rgba(99, 102, 241, 0.16) 0%, transparent 65%),
+    radial-gradient(500px circle at 14% 88%, rgba(16, 185, 129, 0.12) 0%, transparent 65%),
+    linear-gradient(180deg, #eff6ff 0%, #f1f5f9 48%, #e8eeff 100%);
+  background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
-  position: relative;
-}
-
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image:
-    radial-gradient(620px circle at 4% 6%, rgba(37, 99, 235, 0.24) 0%, transparent 65%),
-    radial-gradient(560px circle at 96% 8%, rgba(14, 165, 233, 0.22) 0%, transparent 65%),
-    radial-gradient(620px circle at 84% 92%, rgba(99, 102, 241, 0.20) 0%, transparent 65%),
-    radial-gradient(500px circle at 14% 88%, rgba(16, 185, 129, 0.14) 0%, transparent 65%),
-    linear-gradient(180deg, #eff6ff 0%, #f1f5f9 48%, #e8eeff 100%);
-  transform: translateZ(0);
 }
 
 #root {

@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../prisma/client');
 
 // Helper function to check if current time is within reservation window
 const isTimeWithinReservation = (currentTime, bookingStart, bookingEnd) => {

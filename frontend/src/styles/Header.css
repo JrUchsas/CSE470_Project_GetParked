@@ -1,10 +1,8 @@
 /* Modern Frosted Glass Header with Vibrant Cobalt Active Pill */
 .modern-header {
-  background-color: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.68);
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06), inset 0 -1px 0 rgba(203, 213, 225, 0.55);
+  background-color: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid rgba(203, 213, 225, 0.72);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
   position: sticky;
   top: 0;
   z-index: 1000;
@@ -307,9 +305,7 @@
 /* Mobile Navigation */
 .mobile-nav {
   display: none;
-  background-color: rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background-color: rgba(255, 255, 255, 0.97);
   border-top: 1px solid var(--border-hairline);
   max-height: 0;
   overflow: hidden;

@@ -1,6 +1,5 @@
 const cron = require('node-cron');
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../prisma/client');
 
 const checkOverstayedReservations = async () => {
   const overstayedReservations = await prisma.reservationHistory.findMany({

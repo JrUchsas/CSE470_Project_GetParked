@@ -15,12 +15,10 @@
   gap: 16px;
   margin-bottom: 24px;
   padding: 22px 26px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(240, 247, 255, 0.62) 100%);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(240, 247, 255, 0.92) 100%);
+  border: 1px solid rgba(219, 234, 254, 0.95);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  box-shadow: var(--shadow-sm);
   flex-wrap: wrap;
 }
 
@@ -72,12 +70,10 @@
 
 .stat-card {
   background-color: var(--bg-card);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  box-shadow: var(--shadow-sm);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -129,10 +125,8 @@
   align-items: flex-start;
   gap: 14px;
   margin-bottom: 24px;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.74) 0%, rgba(224, 242, 254, 0.64) 100%);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
-  border-color: rgba(186, 230, 253, 0.85);
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.94) 0%, rgba(224, 242, 254, 0.92) 100%);
+  border-color: rgba(186, 230, 253, 0.9);
 }
 
 .stat-content {
@@ -200,12 +194,10 @@
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
-  background-color: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  background-color: rgba(255, 255, 255, 0.92);
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  box-shadow: var(--shadow-sm);
   margin: 16px 0;
   gap: 12px;
 }
@@ -333,12 +325,10 @@
 .empty-state {
   text-align: center;
   padding: 44px 24px;
-  background-color: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  background-color: rgba(255, 255, 255, 0.92);
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  box-shadow: var(--shadow-sm);
   margin: 16px 0;
 }
 
@@ -381,12 +371,10 @@
 
 /* Vibrant Slot Cards */
 .modern-slot-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(248, 250, 252, 0.58) 100%);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.92) 100%);
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -543,13 +531,11 @@
 }
 
 .horizontal-slot-card {
-  background-color: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  background-color: rgba(255, 255, 255, 0.94);
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   border-top: 3px solid #f43f5e;
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -626,12 +612,10 @@
 
 /* History List & Detail Modal (ReservationHistoryPage) */
 .history-list-card {
-  background-color: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(12px) saturate(145%);
-  -webkit-backdrop-filter: blur(12px) saturate(145%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -1039,9 +1023,7 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background-color: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background-color: rgba(15, 23, 42, 0.52);
   display: flex;
   align-items: center;
   justify-content: center;

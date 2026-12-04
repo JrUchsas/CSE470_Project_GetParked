@@ -1,6 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
 const { createPaymentInvoice } = require('./paymentInvoiceController');
-const prisma = new PrismaClient();
+const prisma = require('../prisma/client');
 
 // Get reservation history for a user
 const getReservationHistoryByUser = async (req, res) => {

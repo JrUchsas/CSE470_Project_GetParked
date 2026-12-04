@@ -4,7 +4,7 @@ const API = axios.create({
   baseURL:
     process.env.REACT_APP_API_URL ||
     (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api'),
-  timeout: 10000, // Increase timeout to 10 seconds (10000 ms)
+  timeout: 25000,
 });
 
 // Add interceptor to include token in headers for future protected routes
@@ -193,6 +193,10 @@ export const deleteUser = async (id) => {
 };
 
 // --- ADMIN API CALLS ---
+export const getAdminDashboardAnalytics = async () => {
+  const { data } = await API.get('/admin/analytics');
+  return data;
+};
 
 
 // --- FEEDBACK API CALLS ---

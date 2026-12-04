@@ -17,6 +17,7 @@ import CreateSlotModal from '../components/CreateSlotModal';
 import AdminAnalytics from '../components/AdminAnalytics';
 import {
   createSlot,
+  getAdminDashboardAnalytics,
   getSlots,
   getAllUsers,
   getAllVehicles,
@@ -44,16 +45,20 @@ const AdminDashboard = () => {
 
   const loadAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
+    setError('');
     try {
-      const [
-        slotsRes,
-        usersRes,
-        vehiclesRes,
-        reservationsRes,
-        invoicesRes,
-        paymentStatsRes,
-        feedbackRes,
-      ] = await Promise.allSettled([
+      const data = await getAdminDashboardAnalytics();
+      setDashboardData({
+        slots: Array.isArray(data?.slots) ? data.slots : [],
+        users: Array.isArray(data?.users) ? data.users : [],
+        vehicles: Array.isArray(data?.vehicles) ? data.vehicles : [],
+        reservations: Array.isArray(data?.reservations) ? data.reservations : [],
+        invoices: Array.isArray(data?.invoices) ? data.invoices : [],
+        paymentStats: data?.paymentStats || {},
+        feedback: Array.isArray(data?.feedback) ? data.feedback : [],
+      });
+    } catch (primaryErr) {
+      const results = await Promise.allSettled([
         getSlots(),
         getAllUsers(),
         getAllVehicles(),
@@ -62,6 +67,25 @@ const AdminDashboard = () => {
         getPaymentStatistics(),
         getAllFeedback(),
       ]);
+
+      const [
+        slotsRes,
+        usersRes,
+        vehiclesRes,
+        reservationsRes,
+        invoicesRes,
+        paymentStatsRes,
+        feedbackRes,
+      ] = results;
+
+      const allFailed = results.every((r) => r.status === 'rejected');
+      if (allFailed) {
+        setError(
+          primaryErr.response?.data?.message ||
+            primaryErr.message ||
+            'Failed to load admin analytics from the API.'
+        );
+      }
 
       setDashboardData({
         slots: slotsRes.status === 'fulfilled' && Array.isArray(slotsRes.value) ? slotsRes.value : [],

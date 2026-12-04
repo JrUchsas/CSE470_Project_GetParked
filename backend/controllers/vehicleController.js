@@ -1,6 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
 const { calculateParkingCharges } = require('./parkingController');
-const prisma = new PrismaClient();
+const prisma = require('../prisma/client');
 
 // Create a new vehicle
 const createVehicle = async (req, res) => {
