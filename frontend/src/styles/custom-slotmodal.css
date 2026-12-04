@@ -3,15 +3,15 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background-color: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
   overflow-y: auto;
-  animation: modalFadeIn 160ms var(--ease);
+  animation: modalFadeIn 120ms ease-out;
 }
 
 @keyframes modalFadeIn {
@@ -31,16 +31,14 @@
 }
 
 .slot-modal-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 250, 252, 0.68) 100%);
-  backdrop-filter: blur(24px) saturate(175%);
-  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.86) 100%);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   max-width: 460px;
   width: 100%;
   position: relative;
-  animation: modalSlideUp 180ms var(--ease);
+  animation: modalSlideUp 130ms var(--ease);
   margin: auto;
   max-height: calc(100vh - 48px);
   display: flex;
@@ -218,8 +216,7 @@
 }
 
 .reservation-info {
-  background-color: rgba(248, 250, 252, 0.62);
-  backdrop-filter: blur(10px);
+  background-color: rgba(248, 250, 252, 0.76);
   border: 1px solid rgba(203, 213, 225, 0.65);
   border-radius: var(--radius-lg);
   padding: 16px;

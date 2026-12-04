@@ -15,9 +15,9 @@
   gap: 16px;
   margin-bottom: 24px;
   padding: 22px 26px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 247, 255, 0.58) 100%);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.74) 0%, rgba(240, 247, 255, 0.62) 100%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border: 1px solid rgba(255, 255, 255, 0.76);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.85);
@@ -72,8 +72,8 @@
 
 .stat-card {
   background-color: var(--bg-card);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   padding: 20px;
   border: 1px solid rgba(255, 255, 255, 0.72);
@@ -84,7 +84,7 @@
   gap: 16px;
   position: relative;
   overflow: hidden;
-  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease), border-color 150ms var(--ease);
+  transition: transform 130ms var(--ease), border-color 130ms var(--ease);
 }
 
 .stat-card.accent-available {
@@ -129,9 +129,9 @@
   align-items: flex-start;
   gap: 14px;
   margin-bottom: 24px;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.72) 0%, rgba(224, 242, 254, 0.62) 100%);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.74) 0%, rgba(224, 242, 254, 0.64) 100%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-color: rgba(186, 230, 253, 0.85);
 }
 
@@ -200,9 +200,9 @@
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
-  background-color: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background-color: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -314,9 +314,7 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--accent-ink);
-  background-color: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background-color: rgba(255, 255, 255, 0.74);
   border: 1px solid rgba(191, 219, 254, 0.85);
   padding: 4px 10px;
   border-radius: 6px;
@@ -335,9 +333,9 @@
 .empty-state {
   text-align: center;
   padding: 44px 24px;
-  background-color: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background-color: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -383,9 +381,9 @@
 
 /* Vibrant Slot Cards */
 .modern-slot-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.52) 100%);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(248, 250, 252, 0.58) 100%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   border: 1px solid rgba(255, 255, 255, 0.74);
   box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.85);
@@ -393,7 +391,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: transform 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+  transition: transform 130ms var(--ease), border-color 130ms var(--ease);
 }
 
 .modern-slot-card.available-card {
@@ -479,8 +477,7 @@
   align-self: flex-start;
   padding: 6px 11px;
   border-radius: 8px;
-  background-color: rgba(239, 246, 255, 0.75);
-  backdrop-filter: blur(8px);
+  background-color: rgba(239, 246, 255, 0.8);
   border: 1px solid rgba(219, 234, 254, 0.85);
   font-size: 13px;
   font-weight: 500;
@@ -522,7 +519,7 @@
 
 .slot-card-footer {
   padding: 12px 18px;
-  background-color: rgba(248, 250, 252, 0.52);
+  background-color: rgba(248, 250, 252, 0.58);
   border-top: 1px solid rgba(226, 232, 240, 0.65);
   display: flex;
   align-items: center;
@@ -530,11 +527,11 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--accent-ink);
-  transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .modern-slot-card:hover .slot-card-footer {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background-color: #2563eb;
   color: #ffffff;
 }
 
@@ -546,9 +543,9 @@
 }
 
 .horizontal-slot-card {
-  background-color: rgba(255, 255, 255, 0.64);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background-color: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-top: 3px solid #f43f5e;
@@ -629,9 +626,9 @@
 
 /* History List & Detail Modal (ReservationHistoryPage) */
 .history-list-card {
-  background-color: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background-color: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -831,8 +828,7 @@
 
 .history-invoice-box {
   padding: 14px 16px;
-  background: linear-gradient(135deg, rgba(248, 250, 252, 0.72) 0%, rgba(239, 246, 255, 0.78) 100%);
-  backdrop-filter: blur(10px);
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.78) 0%, rgba(239, 246, 255, 0.84) 100%);
   border: 1px solid rgba(191, 219, 254, 0.8);
   border-radius: var(--radius-md);
   display: flex;
@@ -1043,9 +1039,9 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background-color: rgba(15, 23, 42, 0.44);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background-color: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;

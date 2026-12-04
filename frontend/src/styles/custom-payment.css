@@ -1,8 +1,8 @@
 /* PaymentPage Styles - Crisp Itemized Invoice Sheet */
 .payment-invoice-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.74) 0%, rgba(248, 250, 252, 0.56) 100%);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.62) 100%);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   padding: 28px;
