@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import '../styles/DateTimePicker.css';
 
 const DateTimePicker = ({ 
@@ -37,48 +37,26 @@ const DateTimePicker = ({
     return formatDateString(year, month, day);
   }, [formatDateString]);
 
-  // Check if mobile device and handle body scroll
+  // Check if mobile device cleanly on mount & resize (no expensive DOM MutationObserver)
   useEffect(() => {
     const checkMobile = () => {
-      // Force mobile mode for smaller screens or when viewport height is limited
-      const isMobileScreen = window.innerWidth <= 768 || window.innerHeight <= 600;
-
-      // Also check if we're in a modal context which should use modal-style behavior
-      const modalOverlay = document.querySelector('.slot-modal-overlay') ||
-                           document.querySelector('.modern-modal-overlay');
-      const isInModal = modalOverlay !== null;
-
-      // Check if any modal-like element exists
-      const hasModalElements = document.querySelector('[class*="modal"]') !== null;
-
-      setIsMobile(isMobileScreen || isInModal || hasModalElements);
+      setIsMobile(window.innerWidth <= 768 || window.innerHeight <= 600);
     };
 
     checkMobile();
     window.addEventListener('resize', checkMobile);
-
-    // Also check when DOM changes (modals open/close)
-    const observer = new MutationObserver(checkMobile);
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    return () => {
-      window.removeEventListener('resize', checkMobile);
-      observer.disconnect();
-    };
+    return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Prevent body scroll when modal is open
+  // Prevent body scroll when fixed picker modal is open
   useEffect(() => {
     if ((isMobile || dropdownPosition === 'fixed') && isOpen) {
-      document.body.style.overflow = 'hidden';
       document.body.classList.add('datetime-picker-modal-open');
     } else {
-      document.body.style.overflow = '';
       document.body.classList.remove('datetime-picker-modal-open');
     }
 
     return () => {
-      document.body.style.overflow = '';
       document.body.classList.remove('datetime-picker-modal-open');
     };
   }, [isMobile, isOpen, dropdownPosition]);
@@ -97,18 +75,72 @@ const DateTimePicker = ({
     setSelectedTime('');
   }, [value, getLocalDateString]);
 
+  // Compute dropdown position synchronously before paint to eliminate open lag & jumps
+  useLayoutEffect(() => {
+    if (!isOpen || !inputRef.current) return;
+
+    const el = inputRef.current;
+    const isInModalContext = Boolean(
+      el.closest('.slot-modal-overlay, .modern-modal-overlay, .vehicle-modal-overlay, .violation-modal-overlay, .slot-modal-card, [class*="modal"], [class*="Modal"]')
+    );
+
+    const rect = el.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    const viewportWidth = window.innerWidth;
+    const isConstrainedViewport = viewportHeight < 700 || viewportWidth < 500;
+    const hasLimitedSpace = rect.bottom > viewportHeight - 200 || rect.top < 200;
+
+    if (isInModalContext || isConstrainedViewport || hasLimitedSpace || isMobile) {
+      setDropdownPosition('fixed');
+      setHorizontalPosition('center');
+      return;
+    }
+
+    const dropdownHeight = 500;
+    const dropdownWidth = 380;
+    const spaceBelow = viewportHeight - rect.bottom - 20;
+    const spaceAbove = rect.top - 20;
+    const spaceRight = viewportWidth - rect.right - 20;
+    const spaceLeft = rect.left - 20;
+
+    if (spaceBelow < dropdownHeight && spaceAbove > dropdownHeight) {
+      setDropdownPosition('top');
+    } else if (spaceBelow < dropdownHeight && spaceAbove < dropdownHeight) {
+      setDropdownPosition(spaceAbove > spaceBelow ? 'top' : 'bottom');
+    } else {
+      setDropdownPosition('bottom');
+    }
+
+    if (spaceRight < dropdownWidth && spaceLeft > dropdownWidth) {
+      setHorizontalPosition('right');
+    } else if (spaceLeft < dropdownWidth / 2 && spaceRight > dropdownWidth / 2) {
+      setHorizontalPosition('left');
+    } else if (spaceLeft > dropdownWidth / 2 && spaceRight > dropdownWidth / 2) {
+      setHorizontalPosition('center');
+    } else {
+      setHorizontalPosition('left');
+    }
+  }, [isOpen, isMobile]);
+
   // Close dropdown when clicking outside or pressing Escape
   useEffect(() => {
+    if (!isOpen) return;
+
     const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target) &&
-          inputRef.current && !inputRef.current.contains(event.target)) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target) &&
+        inputRef.current &&
+        !inputRef.current.contains(event.target)
+      ) {
         setIsOpen(false);
+        return;
       }
 
-      // Also close if clicking on modal overlay (for fixed positioning)
-      if (dropdownPosition === 'fixed' &&
-          (event.target.classList.contains('slot-modal-overlay') ||
-           event.target.classList.contains('modern-modal-overlay'))) {
+      if (
+        event.target.classList?.contains('slot-modal-overlay') ||
+        event.target.classList?.contains('modern-modal-overlay')
+      ) {
         setIsOpen(false);
       }
     };
@@ -119,96 +151,13 @@ const DateTimePicker = ({
       }
     };
 
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('keydown', handleKeyDown);
-
-      // Check dropdown position for better visibility
-      if (inputRef.current) {
-        setTimeout(() => {
-          const rect = inputRef.current.getBoundingClientRect();
-          const viewportHeight = window.innerHeight;
-          const viewportWidth = window.innerWidth;
-
-          // Check if we're inside a modal by looking for modal overlay
-          const modalOverlay = document.querySelector('.slot-modal-overlay') ||
-                               document.querySelector('.modern-modal-overlay');
-          const isInModal = modalOverlay && modalOverlay.contains(inputRef.current);
-
-          // Also check for any element with modal-like characteristics
-          let currentElement = inputRef.current;
-          let isInModalContext = false;
-          while (currentElement && currentElement !== document.body) {
-            const classList = Array.from(currentElement.classList || []);
-            const hasModalClass = classList.some(className =>
-              className.includes('modal') ||
-              className.includes('Modal')
-            );
-
-            if (hasModalClass ||
-                currentElement.classList.contains('slot-modal-overlay') ||
-                currentElement.classList.contains('modern-modal-overlay') ||
-                currentElement.classList.contains('modal-overlay') ||
-                currentElement.classList.contains('slot-modal-card') ||
-                currentElement.style.position === 'fixed' ||
-                (currentElement.style.zIndex && parseInt(currentElement.style.zIndex) > 1000)) {
-              isInModalContext = true;
-              break;
-            }
-            currentElement = currentElement.parentElement;
-          }
-
-          // Also check if viewport is constrained (likely in a modal)
-          const isConstrainedViewport = viewportHeight < 700 || viewportWidth < 500;
-
-          // Check if there's limited space around the input (modal context)
-          const hasLimitedSpace = rect.bottom > viewportHeight - 200 || rect.top < 200;
-
-          const dropdownHeight = 500; // Estimated dropdown height
-          const dropdownWidth = 380;
-
-          // Use fixed positioning if in modal, constrained viewport, or limited space
-          if (isInModal || isInModalContext || isConstrainedViewport || hasLimitedSpace || isMobile) {
-            // For modals or constrained viewports, use fixed positioning to center the dropdown
-            setDropdownPosition('fixed');
-            setHorizontalPosition('center');
-          } else {
-            // Original positioning logic for non-modal contexts
-            const spaceBelow = viewportHeight - rect.bottom - 20; // 20px safety margin
-            const spaceAbove = rect.top - 20; // 20px safety margin
-            const spaceRight = viewportWidth - rect.right - 20;
-            const spaceLeft = rect.left - 20;
-
-            // Vertical positioning - prioritize showing above if not enough space below
-            if (spaceBelow < dropdownHeight && spaceAbove > dropdownHeight) {
-              setDropdownPosition('top');
-            } else if (spaceBelow < dropdownHeight && spaceAbove < dropdownHeight) {
-              // If neither has enough space, use the one with more space
-              setDropdownPosition(spaceAbove > spaceBelow ? 'top' : 'bottom');
-            } else {
-              setDropdownPosition('bottom');
-            }
-
-            // Horizontal positioning
-            if (spaceRight < dropdownWidth && spaceLeft > dropdownWidth) {
-              setHorizontalPosition('right');
-            } else if (spaceLeft < dropdownWidth/2 && spaceRight > dropdownWidth/2) {
-              setHorizontalPosition('left');
-            } else if (spaceLeft > dropdownWidth/2 && spaceRight > dropdownWidth/2) {
-              setHorizontalPosition('center');
-            } else {
-              setHorizontalPosition('left');
-            }
-          }
-        }, 10);
-      }
-    }
-
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, isMobile, dropdownPosition]);
+  }, [isOpen]);
 
   const formatDisplayValue = () => {
     if (!selectedDate || !selectedTime) return '';
@@ -288,66 +237,55 @@ const DateTimePicker = ({
     setCurrentMonth(roundedTime);
   };
 
-  const getDaysInMonth = () => {
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
+  const minDateStr = useMemo(() => {
+    if (!minDateTime) return null;
+    const d = new Date(minDateTime);
+    return isNaN(d.getTime()) ? null : getLocalDateString(d);
+  }, [minDateTime, getLocalDateString]);
+
+  const maxDateStr = useMemo(() => {
+    if (!maxDateTime) return null;
+    const d = new Date(maxDateTime);
+    return isNaN(d.getTime()) ? null : getLocalDateString(d);
+  }, [maxDateTime, getLocalDateString]);
+
+  const todayStr = useMemo(() => getLocalDateString(new Date()), [getLocalDateString]);
+
+  const currentYear = currentMonth.getFullYear();
+  const currentMonthIndex = currentMonth.getMonth();
+
+  const daysGrid = useMemo(() => {
+    const firstDay = new Date(currentYear, currentMonthIndex, 1);
+    const lastDay = new Date(currentYear, currentMonthIndex + 1, 0);
     const daysInMonth = lastDay.getDate();
     const startingDayOfWeek = firstDay.getDay();
 
     const days = [];
-    
-    // Add empty cells for days before the first day of the month
     for (let i = 0; i < startingDayOfWeek; i++) {
       days.push(null);
     }
-    
-    // Add days of the month
     for (let day = 1; day <= daysInMonth; day++) {
       days.push(day);
     }
-    
     return days;
-  };
+  }, [currentYear, currentMonthIndex]);
 
   const isDateDisabled = (day) => {
     if (!day) return true;
-
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    const dateStr = formatDateString(year, month, day);
-
-    if (minDateTime) {
-      const minDate = getLocalDateString(new Date(minDateTime));
-      if (dateStr < minDate) return true;
-    }
-    if (maxDateTime) {
-      const maxDate = getLocalDateString(new Date(maxDateTime));
-      if (dateStr > maxDate) return true;
-    }
-
+    const dateStr = formatDateString(currentYear, currentMonthIndex, day);
+    if (minDateStr && dateStr < minDateStr) return true;
+    if (maxDateStr && dateStr > maxDateStr) return true;
     return false;
   };
 
   const isToday = (day) => {
     if (!day) return false;
-    const today = new Date();
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    return (
-      day === today.getDate() &&
-      month === today.getMonth() &&
-      year === today.getFullYear()
-    );
+    return formatDateString(currentYear, currentMonthIndex, day) === todayStr;
   };
 
   const isSelected = (day) => {
     if (!day || !selectedDate) return false;
-    const year = currentMonth.getFullYear();
-    const month = currentMonth.getMonth();
-    const dateStr = formatDateString(year, month, day);
-    return dateStr === selectedDate;
+    return formatDateString(currentYear, currentMonthIndex, day) === selectedDate;
   };
 
   const navigateMonth = (direction) => {
@@ -445,21 +383,24 @@ const DateTimePicker = ({
                 </div>
                 
                 <div className="days-grid">
-                  {getDaysInMonth().map((day, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      className={`day-button ${
-                        isSelected(day) ? 'selected' : ''
-                      } ${isToday(day) ? 'today' : ''} ${
-                        isDateDisabled(day) ? 'disabled' : ''
-                      }`}
-                      onClick={() => day && !isDateDisabled(day) && handleDateSelect(day)}
-                      disabled={isDateDisabled(day)}
-                    >
-                      {day}
-                    </button>
-                  ))}
+                  {daysGrid.map((day, index) => {
+                    const disabledDay = isDateDisabled(day);
+                    return (
+                      <button
+                        key={index}
+                        type="button"
+                        className={`day-button ${
+                          isSelected(day) ? 'selected' : ''
+                        } ${isToday(day) ? 'today' : ''} ${
+                          disabledDay ? 'disabled' : ''
+                        }`}
+                        onClick={() => day && !disabledDay && handleDateSelect(day)}
+                        disabled={disabledDay}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { LuCar, LuClock, LuX } from 'react-icons/lu';
 import { getRelevantPendingShareRequest } from '../services/api';
 import ErrorModal from './ErrorModal';
@@ -26,6 +26,7 @@ const SlotModal = ({
   const [bookingStart, setBookingStart] = useState('');
   const [bookingEnd, setBookingEnd] = useState('');
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const minStartDateTime = useMemo(() => new Date().toISOString(), []);
 
   useEffect(() => {
     if (userVehicles && userVehicles.length > 0 && !selectedVehicleId) {
@@ -139,7 +140,7 @@ const SlotModal = ({
                   onChange={setBookingStart}
                   label="Start time"
                   icon={<LuClock size={16} strokeWidth={1.5} />}
-                  minDateTime={new Date().toISOString()}
+                  minDateTime={minStartDateTime}
                   placeholder="Select start date and time"
                 />
               </div>
@@ -150,7 +151,7 @@ const SlotModal = ({
                   onChange={setBookingEnd}
                   label="End time"
                   icon={<LuClock size={16} strokeWidth={1.5} />}
-                  minDateTime={bookingStart || new Date().toISOString()}
+                  minDateTime={bookingStart || minStartDateTime}
                   placeholder="Select end date and time"
                 />
               </div>

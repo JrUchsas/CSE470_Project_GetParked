@@ -98,13 +98,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.24);
   z-index: 9998; /* Just below the dropdown */
-  animation: fadeIn 0.1s ease-out; /* Faster animation */
-  will-change: opacity; /* Hardware acceleration */
-  transform: translateZ(0); /* Force hardware acceleration */
 }
 
 .datetime-picker-dropdown {
@@ -158,11 +153,9 @@
   max-width: 380px;
   max-height: 90vh;
   overflow: hidden;
-  animation: modalSlideIn 0.15s ease-out; /* Faster animation */
+  animation: modalSlideIn 90ms ease-out;
   right: auto !important;
   bottom: auto !important;
-  will-change: transform, opacity; /* Hardware acceleration */
-  transform: translate(-50%, -50%) translateZ(0) !important; /* Force hardware acceleration */
 }
 
 .datetime-picker-dropdown.dropdown-fixed .datetime-picker-content {
@@ -348,7 +341,7 @@ body:has(.datetime-picker-dropdown.dropdown-fixed) {
   padding: 20px;
   border-right: none;
   border-bottom: 1px solid var(--border-hairline);
-  background: var(--bg-card);
+  background: transparent;
   overflow-y: visible;
   max-height: none;
 }
@@ -422,7 +415,7 @@ body:has(.datetime-picker-dropdown.dropdown-fixed) {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
-  transition: background-color 120ms var(--ease), color 120ms var(--ease);
+  transition: background-color 80ms ease, color 80ms ease;
   position: relative;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -472,7 +465,7 @@ body:has(.datetime-picker-dropdown.dropdown-fixed) {
 .time-section {
   flex: none;
   padding: 20px;
-  background: var(--bg-card);
+  background: transparent;
   display: flex;
   flex-direction: column;
   overflow-y: visible;

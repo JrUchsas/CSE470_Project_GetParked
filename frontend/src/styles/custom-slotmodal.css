@@ -288,6 +288,11 @@
   gap: 8px;
 }
 
+.slot-modal-actions > .slot-modal-btn {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 .action-buttons-group {
   display: flex;
   flex-wrap: wrap;
@@ -297,8 +302,9 @@
 .slot-modal-btn {
   flex: 1;
   min-width: 120px;
-  height: 38px;
-  padding: 0 16px;
+  min-height: 42px;
+  height: 42px;
+  padding: 0 18px;
   border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 500;
@@ -307,7 +313,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+  transition: background-color 120ms ease, border-color 120ms ease, transform 100ms ease;
 }
 
 .slot-modal-btn:active:not(:disabled) {
