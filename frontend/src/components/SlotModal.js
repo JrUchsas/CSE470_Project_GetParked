@@ -269,7 +269,7 @@ const SlotModal = ({
               </div>
             )}
 
-            {isReserved && !isReservedByUser && !isAdmin && (
+            {isReserved && !isReservedByUser && (
               <>
                 {relevantPendingShareRequest?.requesterId === user?.id ? (
                   <div
@@ -293,11 +293,11 @@ const SlotModal = ({
                     <LuShare2 size={15} strokeWidth={1.5} />
                     <span>Share slot</span>
                   </button>
-                ) : (
+                ) : !isAdmin ? (
                   <button className="slot-modal-btn disabled" disabled>
                     Vehicle type mismatch
                   </button>
-                )}
+                ) : null}
               </>
             )}
           </div>

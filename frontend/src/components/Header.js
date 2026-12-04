@@ -90,7 +90,7 @@ const Header = ({ user, onLogout }) => {
               </button>
             </div>
 
-            {user.role !== 'admin' && <ShareRequestNotification user={user} />}
+            {!isAdminRoute && <ShareRequestNotification user={user} />}
 
             <button
               className="mobile-menu-toggle"
