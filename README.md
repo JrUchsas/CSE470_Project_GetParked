@@ -114,21 +114,6 @@ npm start
 
 ---
 
-## Deploying to Vercel (Single Project)
-
-This repository includes [vercel.json](./vercel.json) configured for **Vercel Services** *(Beta)*, deploying both `frontend` and `backend` under one Vercel project (`*.vercel.app`):
-
-1. **MongoDB Atlas Network Access:** Allow connections from Vercel (`0.0.0.0/0`) under **Security → Network Access**.
-2. **Import Repo on Vercel:** Import `JrUchsas/CSE470_Project_GetParked` and keep **Root Directory** at `./` (repository root). Do not override top-level Build or Output settings.
-3. **Environment Variables:** Add the following in Vercel Project Settings:
-   - `DATABASE_URL` — your MongoDB Atlas URI
-   - `JWT_SECRET` — secret used to sign JWT tokens
-   - `CRON_SECRET` — random string (>= 16 chars) used by the hourly `/api/cron/overstay` Vercel Schedule
-   - *(Leave `REACT_APP_API_URL` and `PORT` unset; the frontend automatically routes requests to same-origin `/api` in production builds.)*
-4. **Deploy:** Vercel installs `backend` dependencies (running `prisma generate` via `postinstall`), builds the `frontend` bundle, routes `/api/*` to Express, and serves the React SPA on `/`.
-
----
-
 ## API Overview
 
 All backend routes are mounted in [backend/server.js](./backend/server.js):
