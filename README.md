@@ -6,9 +6,9 @@ A smart parking management and reservation web application built for **CSE470**.
 
 ## Features
 
-- **Smart Slot Booking:** Browse available parking slots by floor, spot type, and status, and reserve spaces for custom durations.
+- **Smart Slot Booking:** Browse available parking slots by floor, spot type, and status, reserve spaces for custom durations, and jump straight to active sessions from the Occupied bays card.
 - **Vehicle Management:** Register, update, and remove user vehicles (`Car`, `SUV`, `Motorcycle`, etc.) with distinct vehicle icons and license plates.
-- **Check-In, Check-Out & Overstay Detection:** Track active stays, calculate parking fees automatically, open an instant post-checkout payment modal (with PDF invoice download), and flag overstayed reservations hourly (`node-cron` locally, Vercel Schedules in production).
+- **Check-In, Check-Out & Overstay Detection:** Track active stays, calculate parking fees automatically, open an instant post-checkout payment modal (with PDF invoice download and inline star-rating feedback after payment), and flag overstayed reservations hourly (`node-cron` locally, Vercel Schedules in production).
 - **Reservation History, Invoices & Payments:** Browse reservation history as a clickable list, open full session & fee details, delete entries, settle pending payments, and download formatted PDF invoices (`jsPDF`).
 - **Slot Sharing & Messaging:** Request or share reserved slots with other users through built-in request tracking and messaging.
 - **Admin Dashboard:** Manage users, slots, reservation records, violation flags, and feedback from role-protected admin routes.
