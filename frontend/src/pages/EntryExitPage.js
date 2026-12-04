@@ -7,7 +7,12 @@ import {
   LuLogOut,
   LuTriangleAlert,
 } from 'react-icons/lu';
-import { getSlots, checkOutBySlot, getParkingSessionBySlot } from '../services/api';
+import {
+  getSlots,
+  checkOutBySlot,
+  getParkingSessionBySlot,
+  getReservationHistoryByUser,
+} from '../services/api';
 import CheckOutModal from '../components/CheckOutModal';
 import PaymentModal from '../components/PaymentModal';
 import { getVehicleIcon, formatVehicleType, BayPlate } from '../components/VehicleIcons';
@@ -74,12 +79,27 @@ const EntryExitPage = () => {
   const confirmCheckOut = async () => {
     if (!selectedOccupiedSlot || checkingOut) return;
 
+    const checkedOutSlotId = selectedOccupiedSlot.id;
     setCheckingOut(true);
     try {
-      const result = await checkOutBySlot(selectedOccupiedSlot.id);
+      const result = await checkOutBySlot(checkedOutSlotId);
       setSelectedOccupiedSlot(null);
-      if (result?.reservationHistory) {
-        setCheckoutPaymentHistory(result.reservationHistory);
+
+      let historyRecord = result?.reservationHistory || null;
+      if (!historyRecord && user?.id) {
+        try {
+          const histories = await getReservationHistoryByUser(user.id);
+          historyRecord =
+            (histories || []).find((item) => item.slotId === checkedOutSlotId) ||
+            histories?.[0] ||
+            null;
+        } catch (lookupErr) {
+          // Non-blocking fallback lookup
+        }
+      }
+
+      if (historyRecord) {
+        setCheckoutPaymentHistory(historyRecord);
       }
       fetchData({ silent: true });
     } catch (err) {

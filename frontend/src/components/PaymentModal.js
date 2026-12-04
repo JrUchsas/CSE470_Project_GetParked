@@ -6,11 +6,13 @@ import {
   LuDownload,
   LuClock,
   LuCar,
+  LuStar,
   LuX,
 } from 'react-icons/lu';
 import {
   updatePaymentStatus,
   getPaymentInvoiceByReservationId,
+  leaveFeedback,
 } from '../services/api';
 import { downloadInvoice } from '../utils/invoiceDownload';
 import { BayPlate, formatVehicleType } from './VehicleIcons';
@@ -26,15 +28,22 @@ const PaymentModal = ({ reservation, user, onClose }) => {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
 
+  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(Boolean(reservation?.feedback));
+  const [feedbackError, setFeedbackError] = useState('');
+
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !processing) {
+      if (e.key === 'Escape' && !processing && !feedbackSubmitting) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, processing]);
+  }, [onClose, processing, feedbackSubmitting]);
 
   if (!reservation) return null;
 
@@ -122,8 +131,34 @@ const PaymentModal = ({ reservation, user, onClose }) => {
     }
   };
 
+  const handleFeedbackSubmit = async (e) => {
+    e.preventDefault();
+    if (rating === 0) {
+      setFeedbackError('Please select a star rating.');
+      return;
+    }
+
+    setFeedbackSubmitting(true);
+    setFeedbackError('');
+    try {
+      await leaveFeedback({
+        rating,
+        comment,
+        reservationHistoryId: reservation.id,
+      });
+      setFeedbackSubmitted(true);
+      setShowFeedbackForm(false);
+    } catch (err) {
+      setFeedbackError(err.response?.data?.message || 'Failed to submit feedback.');
+    } finally {
+      setFeedbackSubmitting(false);
+    }
+  };
+
+  const isBusy = processing || feedbackSubmitting;
+
   return (
-    <div className="slot-modal-overlay" onClick={() => !processing && onClose()}>
+    <div className="slot-modal-overlay" onClick={() => !isBusy && onClose()}>
       <div
         className="slot-modal-card history-detail-modal"
         role="dialog"
@@ -134,7 +169,7 @@ const PaymentModal = ({ reservation, user, onClose }) => {
         <button
           type="button"
           onClick={onClose}
-          disabled={processing}
+          disabled={isBusy}
           className="slot-modal-close"
           aria-label="Close payment modal"
         >
@@ -154,7 +189,7 @@ const PaymentModal = ({ reservation, user, onClose }) => {
             </h3>
             <p className="slot-modal-subtitle">
               {isPaid
-                ? 'Your payment has been recorded and your PDF invoice is ready'
+                ? 'Your payment is recorded. Download your PDF invoice or leave feedback below.'
                 : 'Review your session charges and settle payment'}
             </p>
           </div>
@@ -223,12 +258,98 @@ const PaymentModal = ({ reservation, user, onClose }) => {
               </div>
             </div>
 
+            {isPaid && showFeedbackForm && !feedbackSubmitted && (
+              <form onSubmit={handleFeedbackSubmit} className="history-detail-block" style={{ paddingTop: 4 }}>
+                <h4 className="section-subtitle">
+                  <LuStar size={15} strokeWidth={1.5} className="ui-icon" />
+                  <span>Rate your parking experience</span>
+                </h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRating(star)}
+                      aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 4,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                      }}
+                    >
+                      <LuStar
+                        size={22}
+                        strokeWidth={1.5}
+                        className={`star-icon ${star <= rating ? 'star-filled' : 'star-empty'}`}
+                        fill={star <= rating ? 'currentColor' : 'none'}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows="3"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Share optional notes about bay access or lighting"
+                  className="slot-modal-input"
+                  style={{ width: '100%', height: 'auto', minHeight: 80, padding: '10px 12px', marginBottom: 10 }}
+                />
+                {feedbackError && (
+                  <p className="auth-error" style={{ margin: '0 0 10px' }}>{feedbackError}</p>
+                )}
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="modal-cancel-button"
+                    style={{ flex: '0 0 auto' }}
+                    disabled={feedbackSubmitting}
+                    onClick={() => {
+                      setShowFeedbackForm(false);
+                      setFeedbackError('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="modal-submit-button"
+                    style={{ flex: '0 0 auto' }}
+                    disabled={feedbackSubmitting}
+                  >
+                    {feedbackSubmitting ? 'Submitting...' : 'Submit feedback'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {isPaid && feedbackSubmitted && (
+              <div
+                className="status-badge paid"
+                style={{ alignSelf: 'flex-start', padding: '6px 12px' }}
+              >
+                <LuCircleCheck size={14} strokeWidth={1.75} />
+                <span>Feedback submitted — thank you!</span>
+              </div>
+            )}
+
             {error && <p className="auth-error" style={{ margin: 0 }}>{error}</p>}
           </div>
 
           <div className="history-modal-actions">
             {isPaid ? (
               <>
+                {!feedbackSubmitted && !showFeedbackForm && (
+                  <button
+                    type="button"
+                    className="leave-feedback-button"
+                    onClick={() => setShowFeedbackForm(true)}
+                  >
+                    <LuStar size={15} strokeWidth={1.5} />
+                    <span>Leave feedback</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="download-invoice-button"
