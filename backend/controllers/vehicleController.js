@@ -57,7 +57,10 @@ const updateVehicle = async (req, res) => {
     if (type && existingVehicle.type !== type) {
       // Find any active parking sessions for this vehicle
       const activeParkingSessions = await prisma.parkingSession.findMany({
-        where: { vehicleId: id, checkOutTime: null },
+        where: {
+          vehicleId: id,
+          OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
+        },
         include: { slot: true },
       });
 

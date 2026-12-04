@@ -170,6 +170,7 @@ const checkIn = async (req, res) => {
       data: {
         vehicle: { connect: { id: vehicleId } },
         slot: { connect: { id: slotId } },
+        checkOutTime: null,
       },
     });
 
@@ -225,25 +226,24 @@ const getParkingSessionBySlot = async (req, res) => {
     const parkingSession = await prisma.parkingSession.findFirst({
       where: {
         slotId: slotId,
-        checkOutTime: null
+        OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
       }, // Find active session
       include: {
         vehicle: true,
         slot: true
-      }
+      },
+      orderBy: { checkInTime: 'desc' },
     });
 
     if (!parkingSession) {
-      // Let's also check if there are any parking sessions for this slot at all
-      const allSessions = await prisma.parkingSession.findMany({
+      const allSessionsCount = await prisma.parkingSession.count({
         where: { slotId: slotId },
-        include: { vehicle: true, slot: true }
       });
 
       return res.status(404).json({
         error: 'No active parking session found for this slot',
         slotId: slotId,
-        allSessions: allSessions.length
+        allSessions: allSessionsCount,
       });
     }
 
@@ -284,17 +284,19 @@ const checkOutBySlot = async (req, res) => {
 
     
 
-    // Get all sessions for this specific slot and filter for active ones
-    const allSessionsForSlot = await prisma.parkingSession.findMany({
-      where: { slotId: slotId },
+    const parkingSession = await prisma.parkingSession.findFirst({
+      where: {
+        slotId: slotId,
+        OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
+      },
       include: { vehicle: true, slot: true },
-      orderBy: { checkInTime: 'desc' }
+      orderBy: { checkInTime: 'desc' },
     });
 
-    // Find the most recent session without a checkout time
-    const parkingSession = allSessionsForSlot.find(session => !session.checkOutTime);
-
     if (!parkingSession) {
+      const totalSessionsForSlot = await prisma.parkingSession.count({
+        where: { slotId: slotId },
+      });
       // Check if the slot status is inconsistent (shows Occupied but no active session)
       const slot = await prisma.slot.findUnique({ where: { id: slotId } });
 
@@ -315,27 +317,22 @@ const checkOutBySlot = async (req, res) => {
         return res.status(404).json({
           error: 'No active parking session found for this slot. Slot status has been corrected.',
           slotId: slotId,
-          totalSessionsForSlot: allSessionsForSlot.length,
+          totalSessionsForSlot,
           statusFixed: true,
-          allSessions: allSessionsForSlot.map(s => ({
-            id: s.id,
-            checkInTime: s.checkInTime,
-            checkOutTime: s.checkOutTime,
-            vehiclePlate: s.vehicle?.licensePlate
-          }))
         });
       }
 
       return res.status(404).json({
         error: 'No active parking session found for this slot',
         slotId: slotId,
-        totalSessionsForSlot: allSessionsForSlot.length,
-        allSessions: allSessionsForSlot.map(s => ({
-          id: s.id,
-          checkInTime: s.checkInTime,
-          checkOutTime: s.checkOutTime,
-          vehiclePlate: s.vehicle?.licensePlate
-        }))
+        totalSessionsForSlot,
+      });
+    }
+
+    if (!parkingSession.vehicle || !parkingSession.slot) {
+      return res.status(404).json({
+        error: 'Active parking session is missing linked vehicle or slot details.',
+        slotId: slotId,
       });
     }
 

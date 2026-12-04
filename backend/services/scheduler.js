@@ -6,9 +6,11 @@ const checkOverstayedReservations = async () => {
   const overstayedReservations = await prisma.reservationHistory.findMany({
     where: {
       checkInTime: { not: null },
-      checkOutTime: null, // Still checked in
       reservedEnd: { lt: new Date() }, // Booking period has ended
-      violationType: null, // Not yet flagged for overstay
+      AND: [
+        { OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }] },
+        { OR: [{ violationType: null }, { violationType: { isSet: false } }] },
+      ],
     },
   });
 
