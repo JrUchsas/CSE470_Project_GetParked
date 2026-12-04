@@ -77,7 +77,7 @@ const finalizeCheckOutSession = async (parkingSession) => {
     },
   });
 
-  await prisma.reservationHistory.create({
+  const reservationHistory = await prisma.reservationHistory.create({
     data: {
       userId: parkingSession.vehicle.ownerId,
       slotId: parkingSession.slotId,
@@ -109,7 +109,10 @@ const finalizeCheckOutSession = async (parkingSession) => {
     },
   });
 
-  return updatedParkingSession;
+  return {
+    ...updatedParkingSession,
+    reservationHistory,
+  };
 };
 
 // Log check-in

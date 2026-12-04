@@ -3,7 +3,7 @@ import { LuLogOut, LuX } from 'react-icons/lu';
 import { formatVehicleType, BayPlate } from './VehicleIcons';
 import '../styles/custom-slotmodal.css';
 
-const CheckOutModal = ({ slot, onClose, onCheckOut }) => {
+const CheckOutModal = ({ slot, onClose, onCheckOut, loading = false }) => {
   const { parkingSession } = slot;
   const currentTime = new Date().toLocaleString();
   const checkInTime = parkingSession?.checkInTime
@@ -63,11 +63,11 @@ const CheckOutModal = ({ slot, onClose, onCheckOut }) => {
 
           <div className="slot-modal-actions">
             <div className="action-buttons-group">
-              <button onClick={onCheckOut} className="slot-modal-btn primary">
+              <button onClick={onCheckOut} className="slot-modal-btn primary" disabled={loading}>
                 <LuLogOut size={15} strokeWidth={1.5} />
-                <span>Confirm check-out</span>
+                <span>{loading ? 'Checking out...' : 'Confirm check-out'}</span>
               </button>
-              <button onClick={onClose} className="slot-modal-btn secondary">
+              <button onClick={onClose} className="slot-modal-btn secondary" disabled={loading}>
                 Cancel
               </button>
             </div>

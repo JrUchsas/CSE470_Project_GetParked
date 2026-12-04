@@ -9,6 +9,7 @@ import {
 } from 'react-icons/lu';
 import { getSlots, checkOutBySlot, getParkingSessionBySlot } from '../services/api';
 import CheckOutModal from '../components/CheckOutModal';
+import PaymentModal from '../components/PaymentModal';
 import { getVehicleIcon, formatVehicleType, BayPlate } from '../components/VehicleIcons';
 import '../styles/custom-styles.css';
 
@@ -16,6 +17,8 @@ const EntryExitPage = () => {
   const [slots, setSlots] = useState([]);
   const [user, setUser] = useState(null);
   const [selectedOccupiedSlot, setSelectedOccupiedSlot] = useState(null);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutPaymentHistory, setCheckoutPaymentHistory] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -34,10 +37,12 @@ const EntryExitPage = () => {
     }
   }, []);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
     if (!user || !user.id) return;
 
-    setLoading(true);
+    if (!silent) {
+      setLoading(true);
+    }
     setError('');
     try {
       const slotsResponse = await getSlots();
@@ -45,7 +50,9 @@ const EntryExitPage = () => {
     } catch (err) {
       setError('Failed to load parking sessions.');
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [user]);
 
@@ -65,14 +72,20 @@ const EntryExitPage = () => {
   };
 
   const confirmCheckOut = async () => {
-    if (!selectedOccupiedSlot) return;
+    if (!selectedOccupiedSlot || checkingOut) return;
 
+    setCheckingOut(true);
     try {
-      await checkOutBySlot(selectedOccupiedSlot.id);
+      const result = await checkOutBySlot(selectedOccupiedSlot.id);
       setSelectedOccupiedSlot(null);
-      fetchData();
+      if (result?.reservationHistory) {
+        setCheckoutPaymentHistory(result.reservationHistory);
+      }
+      fetchData({ silent: true });
     } catch (err) {
       setError(`Failed to check out: ${err.response?.data?.error || err.message}`);
+    } finally {
+      setCheckingOut(false);
     }
   };
 
@@ -245,8 +258,17 @@ const EntryExitPage = () => {
       {selectedOccupiedSlot && (
         <CheckOutModal
           slot={selectedOccupiedSlot}
-          onClose={() => setSelectedOccupiedSlot(null)}
+          loading={checkingOut}
+          onClose={() => !checkingOut && setSelectedOccupiedSlot(null)}
           onCheckOut={confirmCheckOut}
+        />
+      )}
+
+      {checkoutPaymentHistory && (
+        <PaymentModal
+          reservation={checkoutPaymentHistory}
+          user={user}
+          onClose={() => setCheckoutPaymentHistory(null)}
         />
       )}
     </div>
