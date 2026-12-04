@@ -236,7 +236,18 @@ const HomePage = ({ user }) => {
             <LuClock size={18} strokeWidth={1.75} />
           </div>
         </div>
-        <div className="stat-card accent-occupied clickable" onClick={() => scrollToSection('occupied-slots')}>
+        <div
+          className="stat-card accent-occupied clickable"
+          role="button"
+          tabIndex={0}
+          onClick={() => navigate('/entry-exit')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/entry-exit');
+            }
+          }}
+        >
           <div className="stat-content">
             <span className="stat-label">Occupied bays</span>
             <div className="stat-number">{occupiedCount}</div>
@@ -319,8 +330,6 @@ const HomePage = ({ user }) => {
           </p>
         </div>
       )}
-
-      <div id="occupied-slots" />
 
       {!loading && reservedSlots.length > 0 && (
         <div id="reserved-slots" className="slots-section">
