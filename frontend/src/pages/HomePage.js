@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LuUser,
@@ -40,6 +40,8 @@ const HomePage = ({ user }) => {
   const [userVehicles, setUserVehicles] = useState([]);
   const [pendingShareRequests, setPendingShareRequests] = useState([]);
   const [currentShareRequest, setCurrentShareRequest] = useState(null);
+  const [shareStatusNotice, setShareStatusNotice] = useState('');
+  const dismissedShareIdsRef = useRef(new Set());
 
   useEffect(() => {
     const checkViolations = async () => {
@@ -59,21 +61,25 @@ const HomePage = ({ user }) => {
     checkViolations();
   }, [user]);
 
-  const fetchSlots = useCallback(async () => {
+  const fetchSlots = useCallback(async (showSpinner = true) => {
     try {
-      setLoading(true);
+      if (showSpinner) {
+        setLoading(true);
+      }
       const data = await getSlots();
       setSlots(data);
       setError('');
     } catch (err) {
       setError('Failed to fetch parking slots. Check that the backend server is running.');
     } finally {
-      setLoading(false);
+      if (showSpinner) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchSlots();
+    fetchSlots(true);
   }, [fetchSlots]);
 
   useEffect(() => {
@@ -95,10 +101,12 @@ const HomePage = ({ user }) => {
       try {
         const allRequests = await getShareRequests();
         const requestsForMe = allRequests.filter(
-          (req) => req.originalUserId === user.id && req.status === 'PENDING'
+          (req) =>
+            req.originalUserId === user.id &&
+            req.status === 'PENDING' &&
+            !dismissedShareIdsRef.current.has(req.id)
         );
         setPendingShareRequests(requestsForMe);
-        setCurrentShareRequest(requestsForMe.length > 0 ? requestsForMe[0] : null);
       } catch (err) {
         // Non-blocking check
       }
@@ -107,15 +115,38 @@ const HomePage = ({ user }) => {
 
   useEffect(() => {
     fetchPendingShareRequests();
-  }, [fetchPendingShareRequests]);
+    const interval = setInterval(() => {
+      fetchPendingShareRequests();
+      fetchSlots(false);
+    }, 8000);
+
+    const handleSlotsUpdated = () => fetchSlots(false);
+    const handleShareRequestsUpdated = () => fetchPendingShareRequests();
+
+    window.addEventListener('slotsUpdated', handleSlotsUpdated);
+    window.addEventListener('shareRequestsUpdated', handleShareRequestsUpdated);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('slotsUpdated', handleSlotsUpdated);
+      window.removeEventListener('shareRequestsUpdated', handleShareRequestsUpdated);
+    };
+  }, [fetchPendingShareRequests, fetchSlots]);
 
   const handleCloseShareNotification = () => {
+    if (currentShareRequest?.id) {
+      dismissedShareIdsRef.current.add(currentShareRequest.id);
+    }
     setPendingShareRequests((prevRequests) => prevRequests.slice(1));
   };
 
   useEffect(() => {
     setCurrentShareRequest(pendingShareRequests.length > 0 ? pendingShareRequests[0] : null);
   }, [pendingShareRequests]);
+
+  const activeSelectedSlot = selectedSlot
+    ? slots.find((s) => s.id === selectedSlot.id) || selectedSlot
+    : null;
 
   const availableSlots = slots.filter((slot) => slot.status === 'Available');
   const reservedSlots = slots.filter((slot) => slot.status === 'Reserved');
@@ -281,6 +312,23 @@ const HomePage = ({ user }) => {
         />
       )}
 
+      {shareStatusNotice && (
+        <div
+          className="modal-notice success"
+          style={{ marginBottom: 16, justifyContent: 'space-between', alignItems: 'center' }}
+        >
+          <span>{shareStatusNotice}</span>
+          <button
+            type="button"
+            onClick={() => setShareStatusNotice('')}
+            className="admin-btn update"
+            style={{ flexShrink: 0 }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {!loading && availableSlots.length > 0 && (
         <div id="available-slots" className="slots-section">
           <div className="section-header">
@@ -381,10 +429,10 @@ const HomePage = ({ user }) => {
         </div>
       )}
 
-      {selectedSlot && (
+      {activeSelectedSlot && (
         <div className="modern-modal-overlay">
           <SlotModal
-            slot={selectedSlot}
+            slot={activeSelectedSlot}
             user={user}
             userVehicles={userVehicles}
             onClose={() => setSelectedSlot(null)}
@@ -396,9 +444,12 @@ const HomePage = ({ user }) => {
               setSlotToShare(slot);
               setIsShareRequestModalOpen(true);
             }}
-            pendingShareRequests={pendingShareRequests}
-            onViewShareRequestNotification={(request) => {
-              setCurrentShareRequest(request);
+            onShareRequestResolved={(outcome) => {
+              fetchPendingShareRequests();
+              fetchSlots(false);
+              if (outcome === 'ACCEPTED') {
+                setShareStatusNotice('Slot sharing accepted. The bay has been assigned to the requesting driver.');
+              }
             }}
           />
         </div>
@@ -419,8 +470,13 @@ const HomePage = ({ user }) => {
         <div className="modern-modal-overlay">
           <ShareRequestModal
             slot={slotToShare}
-            requesterId={user.id}
             originalUserId={slotToShare.reservedBy}
+            onSuccess={() => {
+              setSelectedSlot(null);
+              setShareStatusNotice(
+                `Share request sent for bay ${slotToShare.location}. The current driver has been notified.`
+              );
+            }}
             onClose={() => {
               setIsShareRequestModalOpen(false);
               setSlotToShare(null);
@@ -429,14 +485,17 @@ const HomePage = ({ user }) => {
         </div>
       )}
 
-      {currentShareRequest && (
+      {currentShareRequest && !selectedSlot && !isShareRequestModalOpen && (
         <div className="modern-modal-overlay">
           <ShareRequestNotificationModal
             request={currentShareRequest}
             onClose={handleCloseShareNotification}
-            onUpdateRequests={() => {
+            onUpdateRequests={(outcome) => {
               fetchPendingShareRequests();
-              fetchSlots();
+              fetchSlots(false);
+              if (outcome === 'ACCEPTED') {
+                setShareStatusNotice('Slot sharing accepted. Your reservation was removed and assigned to the requester.');
+              }
             }}
           />
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { LuCar, LuClock, LuX } from 'react-icons/lu';
+import { LuClock, LuShare2, LuX } from 'react-icons/lu';
 import { getRelevantPendingShareRequest } from '../services/api';
 import ErrorModal from './ErrorModal';
 import ShareRequestNotificationModal from './ShareRequestNotificationModal';
@@ -17,6 +17,7 @@ const SlotModal = ({
   onCheckIn,
   actionLoading,
   onShareRequestClick,
+  onShareRequestResolved,
 }) => {
   const isReserved = slot.status === 'Reserved';
   const isReservedByUser = user && slot.user && slot.user.id === user.id;
@@ -50,6 +51,9 @@ const SlotModal = ({
 
   useEffect(() => {
     fetchRelevantPendingShareRequest();
+    const handleRefresh = () => fetchRelevantPendingShareRequest();
+    window.addEventListener('shareRequestsUpdated', handleRefresh);
+    return () => window.removeEventListener('shareRequestsUpdated', handleRefresh);
   }, [fetchRelevantPendingShareRequest]);
 
   const handleReserveClick = () => {
@@ -267,13 +271,27 @@ const SlotModal = ({
 
             {isReserved && !isReservedByUser && !isAdmin && (
               <>
-                {userVehicles && userVehicles.some((v) => v.type === slot.type) ? (
+                {relevantPendingShareRequest?.requesterId === user?.id ? (
+                  <div
+                    className="modal-notice"
+                    style={{
+                      backgroundColor: 'var(--status-reserved-bg)',
+                      border: '1px solid var(--status-reserved-border)',
+                      color: 'var(--status-reserved)',
+                    }}
+                  >
+                    Share request pending — waiting for the current driver to respond.
+                  </div>
+                ) : userVehicles &&
+                  userVehicles.some(
+                    (v) => !slot.type || v.type?.toLowerCase() === slot.type?.toLowerCase()
+                  ) ? (
                   <button
                     onClick={() => onShareRequestClick(slot)}
                     className="slot-modal-btn primary"
                   >
-                    <LuCar size={15} strokeWidth={1.5} />
-                    <span>Request share</span>
+                    <LuShare2 size={15} strokeWidth={1.5} />
+                    <span>Share slot</span>
                   </button>
                 ) : (
                   <button className="slot-modal-btn disabled" disabled>
@@ -298,9 +316,14 @@ const SlotModal = ({
           request={relevantPendingShareRequest}
           onClose={() => {
             setShowShareRequestNotification(false);
-            setRelevantPendingShareRequest(null);
           }}
-          onUpdateRequests={fetchRelevantPendingShareRequest}
+          onUpdateRequests={(outcome) => {
+            fetchRelevantPendingShareRequest();
+            onShareRequestResolved?.(outcome);
+            if (outcome === 'ACCEPTED') {
+              onClose();
+            }
+          }}
         />
       )}
     </div>

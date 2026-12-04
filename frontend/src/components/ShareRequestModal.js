@@ -4,11 +4,12 @@ import DateTimePicker from './DateTimePicker';
 import { createShareRequest } from '../services/api';
 import { BayPlate } from './VehicleIcons';
 
-const ShareRequestModal = ({ slot, originalUserId, onClose }) => {
-  const [startTime, setStartTime] = useState('');
-  const [endTime, setEndTime] = useState('');
+const ShareRequestModal = ({ slot, originalUserId, onClose, onSuccess }) => {
+  const [startTime, setStartTime] = useState(() => slot?.bookingStart || '');
+  const [endTime, setEndTime] = useState(() => slot?.bookingEnd || '');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,6 +25,7 @@ const ShareRequestModal = ({ slot, originalUserId, onClose }) => {
       return;
     }
 
+    setSending(true);
     try {
       const shareRequestData = {
         slotId: slot.id,
@@ -32,10 +34,14 @@ const ShareRequestModal = ({ slot, originalUserId, onClose }) => {
         requestedEndTime: new Date(endTime).toISOString(),
         initialMessage: message,
       };
-      await createShareRequest(shareRequestData);
+      const response = await createShareRequest(shareRequestData);
+      window.dispatchEvent(new Event('shareRequestsUpdated'));
+      onSuccess?.(response);
       onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to send share request. Please try again.');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -101,10 +107,10 @@ const ShareRequestModal = ({ slot, originalUserId, onClose }) => {
 
             <div className="slot-modal-actions">
               <div className="action-buttons-group">
-                <button type="submit" className="slot-modal-btn primary">
-                  Send request
+                <button type="submit" className="slot-modal-btn primary" disabled={sending}>
+                  {sending ? 'Sending...' : 'Send share request'}
                 </button>
-                <button type="button" onClick={onClose} className="slot-modal-btn secondary">
+                <button type="button" onClick={onClose} className="slot-modal-btn secondary" disabled={sending}>
                   Cancel
                 </button>
               </div>

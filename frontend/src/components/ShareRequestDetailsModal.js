@@ -14,21 +14,25 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
 
   const isOriginalUser = request.originalUserId === user.id;
 
-  const fetchMessages = useCallback(async () => {
-    setLoadingMessages(true);
+  const fetchMessages = useCallback(async (isInitial = false) => {
+    if (isInitial) {
+      setLoadingMessages(true);
+    }
     try {
       const msgs = await getShareMessages(request.id);
       setMessages(msgs);
     } catch (err) {
       setError('Failed to load messages.');
     } finally {
-      setLoadingMessages(false);
+      if (isInitial) {
+        setLoadingMessages(false);
+      }
     }
   }, [request.id]);
 
   useEffect(() => {
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 5000);
+    fetchMessages(true);
+    const interval = setInterval(() => fetchMessages(false), 5000);
     return () => clearInterval(interval);
   }, [fetchMessages]);
 
@@ -44,7 +48,7 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
     try {
       await sendShareMessage(request.id, { content: newMessage });
       setNewMessage('');
-      fetchMessages();
+      fetchMessages(false);
     } catch (err) {
       setError('Failed to send message.');
     } finally {
@@ -54,8 +58,11 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
 
   const handleAccept = async () => {
     setActionLoading(true);
+    setError('');
     try {
       await acceptShareRequest(request.id);
+      window.dispatchEvent(new Event('slotsUpdated'));
+      window.dispatchEvent(new Event('shareRequestsUpdated'));
       onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to accept request.');
@@ -66,8 +73,10 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
 
   const handleReject = async () => {
     setActionLoading(true);
+    setError('');
     try {
       await rejectShareRequest(request.id);
+      window.dispatchEvent(new Event('shareRequestsUpdated'));
       onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to reject request.');
@@ -130,6 +139,12 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
               <div className="reservation-item">
                 <span className="reservation-label">Note</span>
                 <span className="reservation-value">{request.initialMessage}</span>
+              </div>
+            )}
+            {request.rejectionMessage && (
+              <div className="reservation-item">
+                <span className="reservation-label">Decline reason</span>
+                <span className="reservation-value">{request.rejectionMessage}</span>
               </div>
             )}
           </div>
@@ -201,22 +216,40 @@ const ShareRequestDetailsModal = ({ request, user, onClose }) => {
           )}
 
           {isOriginalUser && request.status === 'PENDING' && (
-            <div className="action-buttons-group">
-              <button
-                onClick={handleAccept}
-                className="slot-modal-btn primary"
-                disabled={actionLoading}
+            <>
+              <div
+                className="modal-notice"
+                style={{
+                  marginBottom: 12,
+                  backgroundColor: 'var(--bg-raised)',
+                  border: '1px solid var(--border-hairline)',
+                  color: 'var(--text-secondary)',
+                }}
               >
-                {actionLoading ? 'Accepting...' : 'Accept'}
-              </button>
-              <button
-                onClick={handleReject}
-                className="slot-modal-btn danger"
-                disabled={actionLoading}
-              >
-                {actionLoading ? 'Rejecting...' : 'Reject'}
-              </button>
-            </div>
+                <p style={{ margin: 0 }}>
+                  Agreeing removes your reservation on this bay and assigns it to{' '}
+                  <strong style={{ color: 'var(--text-primary)' }}>
+                    {request.requester?.name || 'the requester'}
+                  </strong>.
+                </p>
+              </div>
+              <div className="action-buttons-group">
+                <button
+                  onClick={handleAccept}
+                  className="slot-modal-btn primary"
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? 'Assigning...' : 'Agree & assign slot'}
+                </button>
+                <button
+                  onClick={handleReject}
+                  className="slot-modal-btn danger"
+                  disabled={actionLoading}
+                >
+                  {actionLoading ? 'Declining...' : 'Decline'}
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>

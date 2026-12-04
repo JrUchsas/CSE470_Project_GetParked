@@ -1,125 +1,243 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
 import { getShareRequests } from '../services/api';
 import ShareRequestDetailsModal from './ShareRequestDetailsModal';
+import ShareRequestNotificationModal from './ShareRequestNotificationModal';
 import PendingShareRequestsListModal from './PendingShareRequestsListModal';
 
 const ShareRequestNotification = ({ user }) => {
-  const [pendingRequests, setPendingRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [selectedRequest, setSelectedRequest] = useState(null);
+  const location = useLocation();
+  const [incomingPending, setIncomingPending] = useState([]);
+  const [sentRequests, setSentRequests] = useState([]);
+  const [selectedDetailsRequest, setSelectedDetailsRequest] = useState(null);
+  const [selectedActionRequest, setSelectedActionRequest] = useState(null);
   const [isListModalOpen, setIsListModalOpen] = useState(false);
-  const [showNotificationPopup, setShowNotificationPopup] = useState(false);
-  const [notificationMessage, setNotificationMessage] = useState('');
+  const [toast, setToast] = useState(null);
 
-  const fetchPendingRequests = useCallback(async () => {
-    if (!user || !user.id) return;
-    setLoading(true);
+  const seenIncomingIdsRef = useRef(new Set());
+  const prevSentStatusRef = useRef(new Map());
+  const hasInitializedRef = useRef(false);
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((nextToast) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast(nextToast);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, 8000);
+  }, []);
+
+  const fetchRequests = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const requests = await getShareRequests();
-      const filtered = requests.filter(
+      const incoming = requests.filter(
         (req) => req.originalUserId === user.id && req.status === 'PENDING'
       );
-      setPendingRequests(filtered);
-      if (filtered.length > 0 && !showNotificationPopup) {
-        setNotificationMessage(`${filtered.length} pending share request${filtered.length > 1 ? 's' : ''}`);
-        setShowNotificationPopup(true);
-        setTimeout(() => {
-          setShowNotificationPopup(false);
-        }, 5000);
+      const sent = requests.filter((req) => req.requesterId === user.id);
+
+      setIncomingPending(incoming);
+      setSentRequests(sent);
+
+      // Notify on newly arrived incoming requests
+      const newIncoming = incoming.filter((req) => !seenIncomingIdsRef.current.has(req.id));
+      incoming.forEach((req) => seenIncomingIdsRef.current.add(req.id));
+
+      if (newIncoming.length > 0 && (location.pathname !== '/' || hasInitializedRef.current)) {
+        const latest = newIncoming[0];
+        showToast({
+          title: 'Slot sharing request',
+          message: `${latest.requester?.name || 'Another driver'} requested to share bay ${latest.slot?.location || ''}`,
+          request: latest,
+          kind: 'incoming',
+        });
       }
+
+      // Notify requester if a sent request was accepted or declined
+      if (hasInitializedRef.current) {
+        let anyAccepted = false;
+        sent.forEach((req) => {
+          const prevStatus = prevSentStatusRef.current.get(req.id);
+          if (prevStatus && prevStatus !== req.status) {
+            if (req.status === 'ACCEPTED') {
+              anyAccepted = true;
+              showToast({
+                title: 'Slot assigned to you',
+                message: `Your share request for bay ${req.slot?.location || ''} was accepted.`,
+                request: req,
+                kind: 'sent',
+              });
+            } else if (req.status === 'REJECTED') {
+              showToast({
+                title: 'Share request declined',
+                message: `Your share request for bay ${req.slot?.location || ''} was declined.`,
+                request: req,
+                kind: 'sent',
+              });
+            }
+          }
+        });
+        if (anyAccepted) {
+          window.dispatchEvent(new Event('slotsUpdated'));
+        }
+      }
+
+      prevSentStatusRef.current = new Map(sent.map((req) => [req.id, req.status]));
+      hasInitializedRef.current = true;
     } catch (err) {
-      setError('Failed to fetch share requests.');
-    } finally {
-      setLoading(false);
+      // Non-blocking background poll
     }
-  }, [user, showNotificationPopup]);
+  }, [user?.id, location.pathname, showToast]);
 
   useEffect(() => {
-    fetchPendingRequests();
-    const interval = setInterval(fetchPendingRequests, 30000);
-    return () => clearInterval(interval);
-  }, [fetchPendingRequests]);
+    seenIncomingIdsRef.current = new Set();
+    prevSentStatusRef.current = new Map();
+    hasInitializedRef.current = false;
+    fetchRequests();
+    const interval = setInterval(fetchRequests, 8000);
 
-  const handleCloseDetailsModal = () => {
-    setSelectedRequest(null);
-    fetchPendingRequests();
-  };
+    const handleRefresh = () => fetchRequests();
+    window.addEventListener('shareRequestsUpdated', handleRefresh);
 
-  if (loading) return null;
-  if (error) return <div style={{ color: 'var(--status-occupied)', fontSize: '13px' }}>{error}</div>;
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('shareRequestsUpdated', handleRefresh);
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, [fetchRequests]);
+
+  if (!user?.id) return null;
+
+  const totalBadge = incomingPending.length;
 
   return (
     <div className="relative">
-      {showNotificationPopup && (
-        <div
-          className="fixed bottom-4 right-4 z-50"
-          style={{
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border-hairline)',
-            borderRadius: 'var(--radius-lg)',
-            boxShadow: 'var(--shadow-float)',
-            padding: 16,
-            maxWidth: 300,
-          }}
-        >
-          <h3 style={{ fontSize: '15px', fontWeight: 500, margin: '0 0 4px' }}>Share requests</h3>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0 0 12px' }}>
-            {notificationMessage}
-          </p>
-          <div className="flex justify-end gap-2">
-            <button
-              onClick={() => setShowNotificationPopup(false)}
-              className="admin-btn update"
-            >
-              Dismiss
-            </button>
-            <button
-              onClick={() => {
-                setIsListModalOpen(true);
-                setShowNotificationPopup(false);
-              }}
-              className="retry-button"
-              style={{ height: 30, fontSize: '13px', padding: '0 12px' }}
-            >
-              View
-            </button>
-          </div>
-        </div>
-      )}
-
       <button
+        type="button"
         onClick={() => setIsListModalOpen(true)}
         className="header-action-btn"
-        aria-label="Show pending share requests"
+        aria-label="Slot share notifications"
+        title="Slot share requests"
+        style={{ position: 'relative' }}
       >
         <LuBell size={15} strokeWidth={1.5} />
-        {pendingRequests.length > 0 && (
-          <span className="font-mono tabular-nums" style={{ fontSize: '12px' }}>
-            {pendingRequests.length}
+        {totalBadge > 0 && (
+          <span
+            className="font-mono tabular-nums"
+            style={{
+              fontSize: '11px',
+              fontWeight: 700,
+              backgroundColor: 'var(--accent)',
+              color: '#ffffff',
+              borderRadius: '999px',
+              padding: '1px 6px',
+              lineHeight: 1.3,
+            }}
+          >
+            {totalBadge}
           </span>
         )}
       </button>
 
-      {selectedRequest && (
-        <ShareRequestDetailsModal
-          request={selectedRequest}
-          user={user}
-          onClose={handleCloseDetailsModal}
-        />
-      )}
+      {toast &&
+        createPortal(
+          <div
+            className="fixed bottom-4 right-4"
+            style={{
+              zIndex: 1200,
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-strong)',
+              borderRadius: 'var(--radius-lg)',
+              boxShadow: 'var(--shadow-float)',
+              padding: 16,
+              maxWidth: 320,
+              width: 'calc(100vw - 32px)',
+            }}
+          >
+            <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 4px', color: 'var(--text-primary)' }}>
+              {toast.title}
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.45 }}>
+              {toast.message}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                className="admin-btn update"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = toast.request;
+                  const kind = toast.kind;
+                  setToast(null);
+                  if (kind === 'incoming' && target) {
+                    setSelectedActionRequest(target);
+                  } else if (target) {
+                    setSelectedDetailsRequest(target);
+                  } else {
+                    setIsListModalOpen(true);
+                  }
+                }}
+                className="retry-button"
+                style={{ height: 30, fontSize: '13px', padding: '0 12px' }}
+              >
+                View
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
 
-      {isListModalOpen && (
-        <PendingShareRequestsListModal
-          requests={pendingRequests}
-          onClose={() => setIsListModalOpen(false)}
-          onViewDetails={(request) => {
-            setSelectedRequest(request);
-            setIsListModalOpen(false);
-          }}
-        />
-      )}
+      {isListModalOpen &&
+        createPortal(
+          <PendingShareRequestsListModal
+            incomingRequests={incomingPending}
+            sentRequests={sentRequests}
+            onClose={() => setIsListModalOpen(false)}
+            onViewDetails={(request) => {
+              setIsListModalOpen(false);
+              if (request.originalUserId === user.id && request.status === 'PENDING') {
+                setSelectedActionRequest(request);
+              } else {
+                setSelectedDetailsRequest(request);
+              }
+            }}
+          />,
+          document.body
+        )}
+
+      {selectedActionRequest &&
+        createPortal(
+          <ShareRequestNotificationModal
+            request={selectedActionRequest}
+            onClose={() => setSelectedActionRequest(null)}
+            onUpdateRequests={fetchRequests}
+          />,
+          document.body
+        )}
+
+      {selectedDetailsRequest &&
+        createPortal(
+          <ShareRequestDetailsModal
+            request={selectedDetailsRequest}
+            user={user}
+            onClose={() => {
+              setSelectedDetailsRequest(null);
+              fetchRequests();
+            }}
+          />,
+          document.body
+        )}
     </div>
   );
 };

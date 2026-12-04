@@ -9,6 +9,7 @@ import {
   LuLogOut,
 } from 'react-icons/lu';
 import GetParkedLogo from '../assets/getparked-logo.png';
+import ShareRequestNotification from './ShareRequestNotification';
 import '../styles/Header.css';
 
 const Header = ({ user, onLogout }) => {
@@ -88,6 +89,8 @@ const Header = ({ user, onLogout }) => {
                 <span>Sign out</span>
               </button>
             </div>
+
+            {user.role !== 'admin' && <ShareRequestNotification user={user} />}
 
             <button
               className="mobile-menu-toggle"

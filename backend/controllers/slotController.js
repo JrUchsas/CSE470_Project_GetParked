@@ -71,6 +71,20 @@ const updateSlot = async (req, res) => {
       },
       include: { user: true, vehicle: true },
     });
+
+    // Cancel stale pending share requests when a reservation is released
+    if (status === 'Available' || reservedBy === null) {
+      await prisma.shareRequest.updateMany({
+        where: {
+          slotId: id,
+          status: 'PENDING',
+        },
+        data: {
+          status: 'CANCELLED',
+        },
+      });
+    }
+
     res.json(updatedSlot);
   } catch (error) {
     res.status(404).json({ message: 'Slot not found', error: error.message });

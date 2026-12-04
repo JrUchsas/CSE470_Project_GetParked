@@ -17,14 +17,14 @@ const createShareRequest = async (req, res) => {
       return res.status(400).json({ message: 'Requested end time must be after start time.' });
     }
 
-    // Ensure the slot exists and is reserved by the original user
+    // Ensure the slot exists, is currently Reserved, and is reserved by the original user
     const slot = await prisma.slot.findUnique({
       where: { id: slotId },
       include: { user: true },
     });
 
-    if (!slot || slot.reservedBy !== originalUserId) {
-      return res.status(404).json({ message: 'Slot not found or not reserved by the specified user.' });
+    if (!slot || slot.status !== 'Reserved' || slot.reservedBy !== originalUserId) {
+      return res.status(404).json({ message: 'Slot is not currently reserved by the specified user.' });
     }
 
     // Ensure requester is not the original user
@@ -32,12 +32,23 @@ const createShareRequest = async (req, res) => {
       return res.status(400).json({ message: 'Cannot send a share request to yourself.' });
     }
 
-    // Check for overlapping existing requests for the same slot and requester
+    // Ensure requester owns a vehicle compatible with this slot type
+    const requesterVehicles = await prisma.vehicle.findMany({
+      where: { ownerId: requesterId },
+    });
+    const hasMatchingVehicle = requesterVehicles.some(
+      (v) => !slot.type || (v.type && v.type.toLowerCase() === slot.type.toLowerCase())
+    );
+    if (!hasMatchingVehicle) {
+      return res.status(400).json({ message: 'You need a registered vehicle matching this bay type to request sharing.' });
+    }
+
+    // Check for overlapping pending requests for the same slot and requester
     const existingRequest = await prisma.shareRequest.findFirst({
       where: {
         slotId,
         requesterId,
-        status: { in: ['PENDING', 'ACCEPTED'] },
+        status: 'PENDING',
         OR: [
           { requestedStartTime: { lte: new Date(requestedEndTime) }, requestedEndTime: { gte: new Date(requestedStartTime) } },
         ],
@@ -45,7 +56,7 @@ const createShareRequest = async (req, res) => {
     });
 
     if (existingRequest) {
-      return res.status(400).json({ message: 'An active share request for this slot and time already exists.' });
+      return res.status(400).json({ message: 'You already have a pending share request for this bay and time.' });
     }
 
     const shareRequest = await prisma.shareRequest.create({
@@ -57,6 +68,11 @@ const createShareRequest = async (req, res) => {
         requestedEndTime: new Date(requestedEndTime),
         initialMessage,
         status: 'PENDING',
+      },
+      include: {
+        slot: { select: { location: true, type: true } },
+        originalUser: { select: { name: true, email: true } },
+        requester: { select: { name: true, email: true } },
       },
     });
 
@@ -113,23 +129,40 @@ const acceptAndTransferSlot = async (id, userId) => {
     return { status: 400, error: 'Request is not pending.' };
   }
 
-  // Find a matching vehicle owned by the requester for this slot type
-  const matchingVehicle = await prisma.vehicle.findFirst({
-    where: {
-      ownerId: shareRequest.requesterId,
-      ...(shareRequest.slot?.type ? { type: shareRequest.slot.type } : {}),
-    },
-  });
+  if (!shareRequest.slot || shareRequest.slot.status !== 'Reserved' || shareRequest.slot.reservedBy !== userId) {
+    return {
+      status: 409,
+      error: 'This reservation is no longer active or has already been transferred.',
+    };
+  }
 
-  await prisma.slot.update({
+  // Find a matching vehicle owned by the requester for this slot type (case-insensitive)
+  const requesterVehicles = await prisma.vehicle.findMany({
+    where: { ownerId: shareRequest.requesterId },
+  });
+  const matchingVehicle = requesterVehicles.find(
+    (v) =>
+      !shareRequest.slot?.type ||
+      (v.type && v.type.toLowerCase() === shareRequest.slot.type.toLowerCase())
+  );
+
+  if (!matchingVehicle) {
+    return {
+      status: 400,
+      error: 'Requester no longer has a matching vehicle registered for this bay.',
+    };
+  }
+
+  const updatedSlot = await prisma.slot.update({
     where: { id: shareRequest.slotId },
     data: {
       status: 'Reserved',
       reservedBy: shareRequest.requesterId,
-      vehicleId: matchingVehicle ? matchingVehicle.id : null,
+      vehicleId: matchingVehicle.id,
       bookingStart: shareRequest.requestedStartTime,
       bookingEnd: shareRequest.requestedEndTime,
     },
+    include: { user: true, vehicle: true },
   });
 
   const updatedRequest = await prisma.shareRequest.update({
@@ -137,7 +170,21 @@ const acceptAndTransferSlot = async (id, userId) => {
     data: { status: 'ACCEPTED' },
   });
 
-  return { status: 200, updatedRequest };
+  // Close any competing pending share requests for this bay and previous owner
+  await prisma.shareRequest.updateMany({
+    where: {
+      slotId: shareRequest.slotId,
+      originalUserId: userId,
+      status: 'PENDING',
+      id: { not: id },
+    },
+    data: {
+      status: 'REJECTED',
+      rejectionMessage: 'Bay was assigned to another share request.',
+    },
+  });
+
+  return { status: 200, updatedRequest, updatedSlot };
 };
 
 // @desc    Accept a share request
@@ -152,7 +199,11 @@ const acceptShareRequest = async (req, res) => {
     if (result.error) {
       return res.status(result.status).json({ message: result.error });
     }
-    res.json({ message: 'Share request accepted.', updatedRequest: result.updatedRequest });
+    res.json({
+      message: 'Share request accepted. Bay assigned to the requester.',
+      updatedRequest: result.updatedRequest,
+      updatedSlot: result.updatedSlot,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Server error while accepting share request.' });
   }
@@ -270,11 +321,7 @@ const getRelevantPendingShareRequest = async (req, res) => {
       },
     });
 
-    if (!shareRequest) {
-      return res.status(404).json({ message: 'No relevant pending share request found.' });
-    }
-
-    res.json(shareRequest);
+    res.json(shareRequest || null);
   } catch (error) {
     res.status(500).json({ message: 'Server error while fetching relevant pending share request.' });
   }
@@ -292,7 +339,11 @@ const acceptShareRequestAndCancelMyReservation = async (req, res) => {
     if (result.error) {
       return res.status(result.status).json({ message: result.error });
     }
-    res.json({ message: 'Share request accepted and reservation cancelled.', updatedRequest: result.updatedRequest });
+    res.json({
+      message: 'Share request accepted and previous reservation removed.',
+      updatedRequest: result.updatedRequest,
+      updatedSlot: result.updatedSlot,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Server error while accepting share request and cancelling reservation.' });
   }
@@ -310,7 +361,11 @@ const acceptShareRequestAndEditMyReservation = async (req, res) => {
     if (result.error) {
       return res.status(result.status).json({ message: result.error });
     }
-    res.json({ message: 'Share request accepted and reservation updated.', updatedRequest: result.updatedRequest });
+    res.json({
+      message: 'Share request accepted and reservation updated.',
+      updatedRequest: result.updatedRequest,
+      updatedSlot: result.updatedSlot,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Server error while accepting share request and editing reservation.' });
   }
