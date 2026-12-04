@@ -3,7 +3,9 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background: rgba(23, 23, 23, 0.4);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -12,10 +14,12 @@
 }
 
 .vehicle-modal-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-hairline);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 250, 252, 0.68) 100%);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   padding: 24px;
   max-width: 440px;
   width: 100%;

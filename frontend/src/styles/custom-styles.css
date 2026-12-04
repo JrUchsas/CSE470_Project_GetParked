@@ -15,10 +15,12 @@
   gap: 16px;
   margin-bottom: 24px;
   padding: 22px 26px;
-  background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
-  border: 1px solid #dbeafe;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 247, 255, 0.58) 100%);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.76);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   flex-wrap: wrap;
 }
 
@@ -70,10 +72,12 @@
 
 .stat-card {
   background-color: var(--bg-card);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-radius: var(--radius-lg);
   padding: 20px;
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.82);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -84,26 +88,26 @@
 }
 
 .stat-card.accent-available {
-  background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
-  border-color: #bbf7d0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 253, 244, 0.62) 100%);
+  border-color: rgba(187, 247, 208, 0.85);
   border-top: 3px solid #10b981;
 }
 
 .stat-card.accent-reserved {
-  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
-  border-color: #fde68a;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 251, 235, 0.64) 100%);
+  border-color: rgba(253, 230, 138, 0.85);
   border-top: 3px solid #f59e0b;
 }
 
 .stat-card.accent-occupied {
-  background: linear-gradient(135deg, #ffffff 0%, #fff1f2 100%);
-  border-color: #fecdd3;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 241, 242, 0.64) 100%);
+  border-color: rgba(254, 205, 211, 0.85);
   border-top: 3px solid #f43f5e;
 }
 
 .stat-card.accent-total {
-  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
-  border-color: #bfdbfe;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(239, 246, 255, 0.64) 100%);
+  border-color: rgba(191, 219, 254, 0.85);
   border-top: 3px solid #2563eb;
 }
 
@@ -125,8 +129,10 @@
   align-items: flex-start;
   gap: 14px;
   margin-bottom: 24px;
-  background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%);
-  border-color: #bae6fd;
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.72) 0%, rgba(224, 242, 254, 0.62) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-color: rgba(186, 230, 253, 0.85);
 }
 
 .stat-content {
@@ -194,10 +200,12 @@
   align-items: center;
   justify-content: center;
   padding: 48px 24px;
-  background-color: var(--bg-card);
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   margin: 16px 0;
   gap: 12px;
 }
@@ -306,8 +314,10 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--accent-ink);
-  background-color: #ffffff;
-  border: 1px solid #bfdbfe;
+  background-color: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(191, 219, 254, 0.85);
   padding: 4px 10px;
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
@@ -325,10 +335,12 @@
 .empty-state {
   text-align: center;
   padding: 44px 24px;
-  background-color: var(--bg-card);
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   margin: 16px 0;
 }
 
@@ -371,10 +383,12 @@
 
 /* Vibrant Slot Cards */
 .modern-slot-card {
-  background-color: var(--bg-card);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.52) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -465,8 +479,9 @@
   align-self: flex-start;
   padding: 6px 11px;
   border-radius: 8px;
-  background-color: #eff6ff;
-  border: 1px solid #dbeafe;
+  background-color: rgba(239, 246, 255, 0.75);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(219, 234, 254, 0.85);
   font-size: 13px;
   font-weight: 500;
   color: #1e40af;
@@ -507,8 +522,8 @@
 
 .slot-card-footer {
   padding: 12px 18px;
-  background-color: #f8fafc;
-  border-top: 1px solid var(--border-hairline);
+  background-color: rgba(248, 250, 252, 0.52);
+  border-top: 1px solid rgba(226, 232, 240, 0.65);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -531,11 +546,13 @@
 }
 
 .horizontal-slot-card {
-  background-color: var(--bg-card);
+  background-color: rgba(255, 255, 255, 0.64);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-hairline);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   border-top: 3px solid #f43f5e;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   overflow: hidden;
 }
 
@@ -545,7 +562,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, #fff1f2 0%, #f8fafc 100%);
+  background: linear-gradient(135deg, rgba(255, 241, 242, 0.72) 0%, rgba(248, 250, 252, 0.55) 100%);
   border-bottom: 1px solid var(--border-hairline);
   flex-wrap: wrap;
 }
@@ -612,10 +629,12 @@
 
 /* History List & Detail Modal (ReservationHistoryPage) */
 .history-list-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-hairline);
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   overflow: hidden;
 }
 
@@ -625,7 +644,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 18px;
-  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.7) 0%, rgba(239, 246, 255, 0.72) 100%);
   border-bottom: 1px solid var(--border-hairline);
   font-size: 13px;
   color: var(--text-secondary);
@@ -656,7 +675,7 @@
   padding: 15px 18px;
   border: none;
   border-bottom: 1px solid var(--border-hairline);
-  background-color: var(--bg-card);
+  background-color: transparent;
   text-align: left;
   cursor: pointer;
   transition: background-color 140ms var(--ease);
@@ -668,7 +687,7 @@
 
 .history-list-row:hover,
 .history-list-row:focus-visible {
-  background-color: #f8fafc;
+  background-color: rgba(255, 255, 255, 0.55);
   outline: none;
 }
 
@@ -812,8 +831,9 @@
 
 .history-invoice-box {
   padding: 14px 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.72) 0%, rgba(239, 246, 255, 0.78) 100%);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(191, 219, 254, 0.8);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -1023,8 +1043,9 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background-color: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;

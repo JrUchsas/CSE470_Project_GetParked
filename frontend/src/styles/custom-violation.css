@@ -2,7 +2,9 @@
 .violation-modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(23, 23, 23, 0.45);
+  background-color: rgba(15, 23, 42, 0.44);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11,14 +13,16 @@
 }
 
 .violation-modal-card {
-  background-color: var(--bg-card);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 241, 242, 0.68) 100%);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   width: 100%;
   max-width: 440px;
   padding: 24px;
   position: relative;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid rgba(255, 255, 255, 0.78);
 }
 
 .violation-modal-close-btn {

@@ -75,7 +75,7 @@ function App() {
 
   return (
     <BrowserRouter>
-      <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--bg-page)' }}>
+      <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'transparent' }}>
         <Header user={user} onLogout={handleLogout} />
         <main className="w-full flex-1">
           <Routes>
