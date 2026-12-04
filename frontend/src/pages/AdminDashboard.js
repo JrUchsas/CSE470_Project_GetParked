@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LuPlus,
@@ -11,21 +11,94 @@ import {
   LuSettings,
   LuTriangleAlert,
   LuArrowRight,
+  LuRefreshCw,
 } from 'react-icons/lu';
 import CreateSlotModal from '../components/CreateSlotModal';
-import { createSlot } from '../services/api';
+import AdminAnalytics from '../components/AdminAnalytics';
+import {
+  createSlot,
+  getSlots,
+  getAllUsers,
+  getAllVehicles,
+  getAllReservationHistory,
+  getAllPaymentInvoices,
+  getPaymentStatistics,
+  getAllFeedback,
+} from '../services/api';
 import '../styles/custom-admin.css';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [dashboardData, setDashboardData] = useState({
+    slots: [],
+    users: [],
+    vehicles: [],
+    reservations: [],
+    invoices: [],
+    paymentStats: {},
+    feedback: [],
+  });
+
+  const loadAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    try {
+      const [
+        slotsRes,
+        usersRes,
+        vehiclesRes,
+        reservationsRes,
+        invoicesRes,
+        paymentStatsRes,
+        feedbackRes,
+      ] = await Promise.allSettled([
+        getSlots(),
+        getAllUsers(),
+        getAllVehicles(),
+        getAllReservationHistory(),
+        getAllPaymentInvoices(),
+        getPaymentStatistics(),
+        getAllFeedback(),
+      ]);
+
+      setDashboardData({
+        slots: slotsRes.status === 'fulfilled' && Array.isArray(slotsRes.value) ? slotsRes.value : [],
+        users: usersRes.status === 'fulfilled' && Array.isArray(usersRes.value) ? usersRes.value : [],
+        vehicles: vehiclesRes.status === 'fulfilled' && Array.isArray(vehiclesRes.value) ? vehiclesRes.value : [],
+        reservations:
+          reservationsRes.status === 'fulfilled' && Array.isArray(reservationsRes.value)
+            ? reservationsRes.value
+            : [],
+        invoices:
+          invoicesRes.status === 'fulfilled' && Array.isArray(invoicesRes.value)
+            ? invoicesRes.value
+            : [],
+        paymentStats:
+          paymentStatsRes.status === 'fulfilled' && paymentStatsRes.value
+            ? paymentStatsRes.value
+            : {},
+        feedback:
+          feedbackRes.status === 'fulfilled' && Array.isArray(feedbackRes.value)
+            ? feedbackRes.value
+            : [],
+      });
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAnalytics();
+  }, [loadAnalytics]);
 
   const handleCreateSlot = async (slotData) => {
     setError('');
     try {
       await createSlot(slotData);
       setIsCreateModalOpen(false);
+      loadAnalytics();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create bay.');
       throw err;
@@ -43,13 +116,22 @@ const AdminDashboard = () => {
             Admin console
           </h1>
           <p className="homepage-subtitle">
-            Manage parking bays, driver accounts, vehicles, payments, and feedback
+            Live revenue analytics, bay occupancy, driver feedback, and management tools
           </p>
         </div>
+        <button
+          type="button"
+          className="admin-btn update"
+          onClick={loadAnalytics}
+          disabled={analyticsLoading}
+        >
+          <LuRefreshCw size={14} strokeWidth={1.75} />
+          <span>{analyticsLoading ? 'Refreshing...' : 'Refresh metrics'}</span>
+        </button>
       </div>
 
       {error && (
-        <div className="error-container">
+        <div className="error-container" style={{ marginBottom: 20 }}>
           <div className="error-icon">
             <LuTriangleAlert size={24} strokeWidth={1.5} />
           </div>
@@ -57,6 +139,23 @@ const AdminDashboard = () => {
           <p className="error-message">{error}</p>
         </div>
       )}
+
+      <AdminAnalytics
+        slots={dashboardData.slots}
+        users={dashboardData.users}
+        vehicles={dashboardData.vehicles}
+        reservations={dashboardData.reservations}
+        invoices={dashboardData.invoices}
+        paymentStats={dashboardData.paymentStats}
+        feedback={dashboardData.feedback}
+        loading={analyticsLoading}
+        onNavigate={navigate}
+      />
+
+      <div className="admin-section-heading">
+        <h2>Management tools</h2>
+        <p>Inspect and update individual resources</p>
+      </div>
 
       <div className="admin-dashboard-grid">
         <div className="admin-dashboard-tile" onClick={() => setIsCreateModalOpen(true)}>
