@@ -232,10 +232,18 @@ const updateReservation = async (req, res) => {
 
 // @desc    Delete a reservation
 // @route   DELETE /api/reservation-history/:id
-// @access  Private/Admin
+// @access  Private (owner or admin)
 const deleteReservation = async (req, res) => {
   const { id } = req.params;
   try {
+    const existing = await prisma.reservationHistory.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ message: 'Reservation not found' });
+    }
+    if (req.user.role !== 'admin' && existing.userId !== req.user.id) {
+      return res.status(403).json({ message: 'Not authorized to delete this reservation' });
+    }
+
     await prisma.reservationHistory.delete({
       where: { id },
     });

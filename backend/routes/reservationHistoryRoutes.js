@@ -33,7 +33,7 @@ router.post('/:id/violation', protect, authorize('admin'), reportViolation);
 // Update a reservation
 router.put('/:id', protect, authorize('admin'), updateReservation);
 
-// Delete a reservation
-router.delete('/:id', protect, authorize('admin'), deleteReservation);
+// Delete a reservation (owner or admin)
+router.delete('/:id', protect, deleteReservation);
 
 module.exports = router;
