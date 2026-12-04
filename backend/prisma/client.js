@@ -1,4 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient } = require('../node_modules/.prisma/client-v2');
 
 const globalForPrisma = globalThis;
 

@@ -16,6 +16,7 @@ import {
 } from '../services/api';
 import { downloadInvoice } from '../utils/invoiceDownload';
 import { BayPlate, formatVehicleType } from './VehicleIcons';
+import SandboxPaymentFields, { validateSandboxPaymentClient } from './SandboxPaymentFields';
 import '../styles/custom-slotmodal.css';
 
 const ONLINE_RESERVATION_FEE = 20;
@@ -27,6 +28,8 @@ const PaymentModal = ({ reservation, user, onClose }) => {
   const [invoice, setInvoice] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('Card');
+  const [paymentDetails, setPaymentDetails] = useState({ provider: 'bKash' });
 
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [rating, setRating] = useState(0);
@@ -94,16 +97,29 @@ const PaymentModal = ({ reservation, user, onClose }) => {
   });
 
   const handlePayNow = async () => {
+    const validationError = validateSandboxPaymentClient(paymentMethod, paymentDetails);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     setProcessing(true);
     setError('');
     try {
-      await updatePaymentStatus(reservation.id, 'Paid');
+      const response = await updatePaymentStatus(reservation.id, 'Paid', {
+        paymentMethod,
+        paymentDetails,
+      });
       setIsPaid(true);
-      try {
-        const fetchedInvoice = await getPaymentInvoiceByReservationId(reservation.id);
-        setInvoice(fetchedInvoice);
-      } catch (invErr) {
-        setInvoice(buildFallbackInvoice());
+      if (response?.invoice) {
+        setInvoice(response.invoice);
+      } else {
+        try {
+          const fetchedInvoice = await getPaymentInvoiceByReservationId(reservation.id);
+          setInvoice(fetchedInvoice);
+        } catch (invErr) {
+          setInvoice(buildFallbackInvoice());
+        }
       }
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to process payment. Please try again.');
@@ -233,7 +249,10 @@ const PaymentModal = ({ reservation, user, onClose }) => {
               {invoice?.invoiceNumber && (
                 <div className="history-invoice-meta">
                   <span className="history-invoice-number">{invoice.invoiceNumber}</span>
-                  <span>Paid {formatDateTime(invoice.paymentDate)}</span>
+                  <span>
+                    Paid {formatDateTime(invoice.paymentDate)}
+                    {invoice.transactionId ? ` · ${invoice.transactionId}` : ''}
+                  </span>
                 </div>
               )}
               <div className="history-fee-rows">
@@ -257,6 +276,16 @@ const PaymentModal = ({ reservation, user, onClose }) => {
                 </div>
               </div>
             </div>
+
+            {!isPaid && (
+              <SandboxPaymentFields
+                paymentMethod={paymentMethod}
+                onMethodChange={setPaymentMethod}
+                paymentDetails={paymentDetails}
+                onDetailsChange={setPaymentDetails}
+                disabled={processing}
+              />
+            )}
 
             {isPaid && showFeedbackForm && !feedbackSubmitted && (
               <form onSubmit={handleFeedbackSubmit} className="history-detail-block" style={{ paddingTop: 4 }}>

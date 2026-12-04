@@ -1,16 +1,22 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LuBell } from 'react-icons/lu';
-import { getShareRequests } from '../services/api';
+import {
+  getShareRequests,
+  getMyWaitlistAlerts,
+  deleteWaitlistAlert,
+} from '../services/api';
 import ShareRequestDetailsModal from './ShareRequestDetailsModal';
 import ShareRequestNotificationModal from './ShareRequestNotificationModal';
 import PendingShareRequestsListModal from './PendingShareRequestsListModal';
 
 const ShareRequestNotification = ({ user }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [incomingPending, setIncomingPending] = useState([]);
   const [sentRequests, setSentRequests] = useState([]);
+  const [waitlistAlerts, setWaitlistAlerts] = useState([]);
   const [selectedDetailsRequest, setSelectedDetailsRequest] = useState(null);
   const [selectedActionRequest, setSelectedActionRequest] = useState(null);
   const [isListModalOpen, setIsListModalOpen] = useState(false);
@@ -18,6 +24,7 @@ const ShareRequestNotification = ({ user }) => {
 
   const seenIncomingIdsRef = useRef(new Set());
   const prevSentStatusRef = useRef(new Map());
+  const seenNotifiedAlertsRef = useRef(new Set());
   const hasInitializedRef = useRef(false);
   const toastTimerRef = useRef(null);
 
@@ -34,7 +41,11 @@ const ShareRequestNotification = ({ user }) => {
   const fetchRequests = useCallback(async () => {
     if (!user?.id) return;
     try {
-      const requests = await getShareRequests();
+      const [requests, alerts] = await Promise.all([
+        getShareRequests(),
+        getMyWaitlistAlerts().catch(() => []),
+      ]);
+
       const incoming = requests.filter(
         (req) => req.originalUserId === user.id && req.status === 'PENDING'
       );
@@ -42,8 +53,9 @@ const ShareRequestNotification = ({ user }) => {
 
       setIncomingPending(incoming);
       setSentRequests(sent);
+      setWaitlistAlerts(Array.isArray(alerts) ? alerts : []);
 
-      // Notify on newly arrived incoming requests
+      // Notify on newly arrived incoming share requests
       const newIncoming = incoming.filter((req) => !seenIncomingIdsRef.current.has(req.id));
       incoming.forEach((req) => seenIncomingIdsRef.current.add(req.id));
 
@@ -55,6 +67,23 @@ const ShareRequestNotification = ({ user }) => {
           request: latest,
           kind: 'incoming',
         });
+      }
+
+      // Notify on newly freed bay waitlist alerts
+      const newlyNotified = (Array.isArray(alerts) ? alerts : []).filter(
+        (a) => a.status === 'NOTIFIED' && !seenNotifiedAlertsRef.current.has(a.id)
+      );
+      newlyNotified.forEach((a) => seenNotifiedAlertsRef.current.add(a.id));
+
+      if (newlyNotified.length > 0) {
+        const firstAlert = newlyNotified[0];
+        showToast({
+          title: 'Parking bay available',
+          message: `Bay ${firstAlert.notifiedSlotLocation || ''} (${firstAlert.vehicleType}) is now open to reserve.`,
+          slotLocation: firstAlert.notifiedSlotLocation || null,
+          kind: 'alert',
+        });
+        window.dispatchEvent(new Event('slotsUpdated'));
       }
 
       // Notify requester if a sent request was accepted or declined
@@ -96,25 +125,54 @@ const ShareRequestNotification = ({ user }) => {
   useEffect(() => {
     seenIncomingIdsRef.current = new Set();
     prevSentStatusRef.current = new Map();
+    seenNotifiedAlertsRef.current = new Set();
     hasInitializedRef.current = false;
+  }, [user?.id]);
+
+  useEffect(() => {
     fetchRequests();
     const interval = setInterval(fetchRequests, 8000);
 
     const handleRefresh = () => fetchRequests();
     window.addEventListener('shareRequestsUpdated', handleRefresh);
+    window.addEventListener('waitlistUpdated', handleRefresh);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener('shareRequestsUpdated', handleRefresh);
+      window.removeEventListener('waitlistUpdated', handleRefresh);
       if (toastTimerRef.current) {
         clearTimeout(toastTimerRef.current);
       }
     };
   }, [fetchRequests]);
 
+  const openNotifiedBay = useCallback(
+    (slotLocation) => {
+      window.dispatchEvent(new Event('slotsUpdated'));
+      if (slotLocation) {
+        navigate(`/?bay=${encodeURIComponent(slotLocation)}`);
+      } else if (location.pathname !== '/') {
+        navigate('/');
+      }
+    },
+    [navigate, location.pathname]
+  );
+
+  const handleDeleteAlert = async (alertId) => {
+    try {
+      await deleteWaitlistAlert(alertId);
+      setWaitlistAlerts((prev) => prev.filter((a) => a.id !== alertId));
+      window.dispatchEvent(new Event('waitlistUpdated'));
+    } catch (err) {
+      // Non-blocking
+    }
+  };
+
   if (!user?.id) return null;
 
-  const totalBadge = incomingPending.length;
+  const notifiedAlertsCount = waitlistAlerts.filter((a) => a.status === 'NOTIFIED').length;
+  const totalBadge = incomingPending.length + notifiedAlertsCount;
 
   return (
     <div className="relative">
@@ -122,8 +180,8 @@ const ShareRequestNotification = ({ user }) => {
         type="button"
         onClick={() => setIsListModalOpen(true)}
         className="header-action-btn"
-        aria-label="Slot share notifications"
-        title="Slot share requests"
+        aria-label="Slot share and bay availability notifications"
+        title="Notifications"
         style={{ position: 'relative' }}
       >
         <LuBell size={15} strokeWidth={1.5} />
@@ -149,6 +207,13 @@ const ShareRequestNotification = ({ user }) => {
         createPortal(
           <div
             className="fixed bottom-4 right-4"
+            onClick={() => {
+              if (toast.kind === 'alert') {
+                const loc = toast.slotLocation;
+                setToast(null);
+                openNotifiedBay(loc);
+              }
+            }}
             style={{
               zIndex: 1200,
               backgroundColor: 'var(--bg-card)',
@@ -158,6 +223,7 @@ const ShareRequestNotification = ({ user }) => {
               padding: 16,
               maxWidth: 320,
               width: 'calc(100vw - 32px)',
+              cursor: toast.kind === 'alert' ? 'pointer' : 'default',
             }}
           >
             <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 4px', color: 'var(--text-primary)' }}>
@@ -169,18 +235,25 @@ const ShareRequestNotification = ({ user }) => {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setToast(null)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setToast(null);
+                }}
                 className="admin-btn update"
               >
                 Dismiss
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   const target = toast.request;
                   const kind = toast.kind;
+                  const loc = toast.slotLocation;
                   setToast(null);
-                  if (kind === 'incoming' && target) {
+                  if (kind === 'alert') {
+                    openNotifiedBay(loc);
+                  } else if (kind === 'incoming' && target) {
                     setSelectedActionRequest(target);
                   } else if (target) {
                     setSelectedDetailsRequest(target);
@@ -191,7 +264,7 @@ const ShareRequestNotification = ({ user }) => {
                 className="retry-button"
                 style={{ height: 30, fontSize: '13px', padding: '0 12px' }}
               >
-                View
+                {toast.kind === 'alert' ? 'Reserve bay' : 'View'}
               </button>
             </div>
           </div>,
@@ -203,7 +276,13 @@ const ShareRequestNotification = ({ user }) => {
           <PendingShareRequestsListModal
             incomingRequests={incomingPending}
             sentRequests={sentRequests}
+            waitlistAlerts={waitlistAlerts}
             onClose={() => setIsListModalOpen(false)}
+            onDeleteAlert={handleDeleteAlert}
+            onOpenBay={(slotLocation) => {
+              setIsListModalOpen(false);
+              openNotifiedBay(slotLocation);
+            }}
             onViewDetails={(request) => {
               setIsListModalOpen(false);
               if (request.originalUserId === user.id && request.status === 'PENDING') {

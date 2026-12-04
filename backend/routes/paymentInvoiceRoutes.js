@@ -4,19 +4,13 @@ const {
   getPaymentInvoiceByReservationId,
   getAllPaymentInvoices,
   getPaymentInvoiceByNumber,
-  getPaymentStatistics
+  getPaymentStatistics,
 } = require('../controllers/paymentInvoiceController');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
-// Get payment invoice by reservation history ID
-router.get('/reservation/:reservationHistoryId', getPaymentInvoiceByReservationId);
-
-// Get payment invoice by invoice number
-router.get('/invoice/:invoiceNumber', getPaymentInvoiceByNumber);
-
-// Get all payment invoices (admin only)
-router.get('/', getAllPaymentInvoices);
-
-// Get payment statistics (admin dashboard)
-router.get('/statistics', getPaymentStatistics);
+router.get('/reservation/:reservationHistoryId', protect, getPaymentInvoiceByReservationId);
+router.get('/invoice/:invoiceNumber', protect, getPaymentInvoiceByNumber);
+router.get('/', protect, authorize('admin'), getAllPaymentInvoices);
+router.get('/statistics', protect, authorize('admin'), getPaymentStatistics);
 
 module.exports = router;

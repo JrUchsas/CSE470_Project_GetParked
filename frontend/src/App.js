@@ -16,6 +16,7 @@ import Header from './components/Header';
 import EntryExitPage from './pages/EntryExitPage';
 import ReservationHistoryPage from './pages/ReservationHistoryPage';
 import PaymentPage from './pages/PaymentPage';
+import ProfilePage from './pages/ProfilePage';
 
 import AdminFeedback from './pages/AdminFeedback';
 import AdminReservationManagement from './pages/AdminReservationManagement';
@@ -75,6 +76,15 @@ function App() {
     setShowVehicleRegistrationPrompt(false);
   };
 
+  const handleUserUpdate = (partial) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, ...partial };
+      localStorage.setItem('user', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   
 
   return (
@@ -107,6 +117,7 @@ function App() {
             <Route path="/entry-exit" element={user ? <EntryExitPage /> : <Navigate to="/auth" />} />
             <Route path="/reservation-history" element={user ? <ReservationHistoryPage /> : <Navigate to="/auth" />} />
             <Route path="/payment/:id" element={user ? <PaymentPage /> : <Navigate to="/auth" />} />
+            <Route path="/profile" element={user ? <ProfilePage user={user} onUserUpdate={handleUserUpdate} /> : <Navigate to="/auth" />} />
             <Route path="*" element={<Navigate to={user?.role === 'admin' ? '/admin' : '/'} />} /> {/* Catch-all for unknown routes */}
           </Routes>
         </main>

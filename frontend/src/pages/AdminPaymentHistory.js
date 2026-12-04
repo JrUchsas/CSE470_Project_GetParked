@@ -11,6 +11,7 @@ import {
 } from 'react-icons/lu';
 import { getAllPaymentInvoices, getPaymentStatistics } from '../services/api';
 import { downloadInvoice } from '../utils/invoiceDownload';
+import { downloadCsv } from '../utils/csvExport';
 import { getVehicleIcon, formatVehicleType, BayPlate } from '../components/VehicleIcons';
 import '../styles/custom-admin.css';
 
@@ -153,7 +154,7 @@ const AdminPaymentHistory = () => {
         </div>
       </div>
 
-      <div className="admin-controls">
+      <div className="admin-controls" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div className="search-container">
           <LuSearch size={16} strokeWidth={1.5} className="search-icon" />
           <input
@@ -164,6 +165,51 @@ const AdminPaymentHistory = () => {
             className="search-input"
           />
         </div>
+        <button
+          type="button"
+          className="admin-btn update"
+          disabled={filteredInvoices.length === 0}
+          onClick={() =>
+            downloadCsv(
+              `getparked-payment-invoices-${new Date().toISOString().slice(0, 10)}.csv`,
+              [
+                'Invoice Number',
+                'Driver Name',
+                'Driver Email',
+                'Vehicle Plate',
+                'Vehicle Type',
+                'Bay',
+                'Duration (min)',
+                'Parking Fee (Taka)',
+                'Online Fee (Taka)',
+                'Penalty Fee (Taka)',
+                'Total Amount (Taka)',
+                'Payment Method',
+                'Transaction ID',
+                'Payment Date',
+              ],
+              filteredInvoices.map((inv) => [
+                inv.invoiceNumber,
+                inv.userName,
+                inv.userEmail,
+                inv.vehiclePlate,
+                inv.vehicleType,
+                inv.slotLocation,
+                inv.duration,
+                inv.parkingFee,
+                inv.onlineReservationFee,
+                inv.penaltyFee || 0,
+                inv.totalAmount,
+                inv.paymentMethod || 'Online',
+                inv.transactionId || '',
+                formatDateTime(inv.paymentDate),
+              ])
+            )
+          }
+        >
+          <LuDownload size={14} strokeWidth={1.75} />
+          <span>Export CSV</span>
+        </button>
       </div>
 
       <div className="admin-card">

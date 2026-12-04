@@ -1,13 +1,22 @@
 const express = require('express');
 const router = express.Router();
-const { checkIn, checkOut, checkOutBySlot, getParkingSessionBySlot, getParkingSessionsByUser, getAllParkingSessions, repairSlotStatuses } = require('../controllers/parkingController');
+const {
+  checkIn,
+  checkOut,
+  checkOutBySlot,
+  getParkingSessionBySlot,
+  getParkingSessionsByUser,
+  getAllParkingSessions,
+  repairSlotStatuses,
+} = require('../controllers/parkingController');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
-router.post('/check-in', checkIn);
-router.put('/check-out/:id', checkOut);
-router.put('/check-out-by-slot/:slotId', checkOutBySlot);
-router.get('/slot/:slotId', getParkingSessionBySlot);
-router.get('/user/:userId', getParkingSessionsByUser);
-router.get('/all', getAllParkingSessions);
-router.post('/repair-slots', repairSlotStatuses);
+router.post('/check-in', protect, checkIn);
+router.put('/check-out/:id', protect, checkOut);
+router.put('/check-out-by-slot/:slotId', protect, checkOutBySlot);
+router.get('/slot/:slotId', protect, getParkingSessionBySlot);
+router.get('/user/:userId', protect, getParkingSessionsByUser);
+router.get('/all', protect, authorize('admin'), getAllParkingSessions);
+router.post('/repair-slots', protect, authorize('admin'), repairSlotStatuses);
 
 module.exports = router;

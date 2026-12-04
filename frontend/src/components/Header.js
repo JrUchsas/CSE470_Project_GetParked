@@ -7,6 +7,7 @@ import {
   LuClipboardList,
   LuSettings,
   LuLogOut,
+  LuUser,
 } from 'react-icons/lu';
 import GetParkedLogo from '../assets/getparked-logo.png';
 import ShareRequestNotification from './ShareRequestNotification';
@@ -65,7 +66,20 @@ const Header = ({ user, onLogout }) => {
 
         {user && (
           <div className="user-section">
-            <div className="user-info">
+            <div
+              className="user-info"
+              role="button"
+              tabIndex={0}
+              onClick={() => navigate('/profile')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate('/profile');
+                }
+              }}
+              style={{ cursor: 'pointer' }}
+              title="Open account & profile"
+            >
               <div className="user-avatar">
                 {(user.name || 'U').charAt(0).toUpperCase()}
               </div>
@@ -125,6 +139,16 @@ const Header = ({ user, onLogout }) => {
             ))}
 
             <div className="mobile-actions">
+              <button
+                onClick={() => {
+                  navigate('/profile');
+                  setIsMobileMenuOpen(false);
+                }}
+                className="mobile-action-btn"
+              >
+                <LuUser size={16} strokeWidth={1.5} />
+                <span>Profile & bookings</span>
+              </button>
               {user.role === 'admin' && (
                 <button
                   onClick={() => {

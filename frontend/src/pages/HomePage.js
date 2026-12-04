@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LuUser,
   LuClock,
@@ -8,6 +8,8 @@ import {
   LuCircleCheck,
   LuCar,
   LuSquareParking,
+  LuBell,
+  LuTrash2,
 } from 'react-icons/lu';
 import {
   getSlots,
@@ -16,6 +18,9 @@ import {
   getReservationHistoryByUser,
   getVehiclesByOwner,
   getShareRequests,
+  createWaitlistAlert,
+  getMyWaitlistAlerts,
+  deleteWaitlistAlert,
 } from '../services/api';
 import SlotModal from '../components/SlotModal';
 import ShareRequestModal from '../components/ShareRequestModal';
@@ -27,6 +32,7 @@ import ViolationNotificationModal from '../components/ViolationNotificationModal
 
 const HomePage = ({ user }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [slots, setSlots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -41,6 +47,9 @@ const HomePage = ({ user }) => {
   const [pendingShareRequests, setPendingShareRequests] = useState([]);
   const [currentShareRequest, setCurrentShareRequest] = useState(null);
   const [shareStatusNotice, setShareStatusNotice] = useState('');
+  const [waitlistAlerts, setWaitlistAlerts] = useState([]);
+  const [alertVehicleType, setAlertVehicleType] = useState('car');
+  const [alertSubmitting, setAlertSubmitting] = useState(false);
   const dismissedShareIdsRef = useRef(new Set());
 
   useEffect(() => {
@@ -144,6 +153,69 @@ const HomePage = ({ user }) => {
     setCurrentShareRequest(pendingShareRequests.length > 0 ? pendingShareRequests[0] : null);
   }, [pendingShareRequests]);
 
+  const fetchWaitlistAlerts = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const data = await getMyWaitlistAlerts();
+      setWaitlistAlerts(Array.isArray(data) ? data : []);
+    } catch (err) {
+      // Non-blocking check
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchWaitlistAlerts();
+    const handleWaitlistRefresh = () => fetchWaitlistAlerts();
+    window.addEventListener('waitlistUpdated', handleWaitlistRefresh);
+    return () => window.removeEventListener('waitlistUpdated', handleWaitlistRefresh);
+  }, [fetchWaitlistAlerts]);
+
+  const handleCreateWaitlistAlert = async () => {
+    setAlertSubmitting(true);
+    try {
+      const created = await createWaitlistAlert({ vehicleType: alertVehicleType });
+      if (created?.status === 'NOTIFIED') {
+        setShareStatusNotice(
+          `Bay ${created.notifiedSlotLocation || ''} (${formatVehicleType(alertVehicleType)}) is available now — click it below to reserve.`
+        );
+      } else {
+        setShareStatusNotice(
+          `Availability alert set for ${formatVehicleType(alertVehicleType)} bays. You will be notified when one opens.`
+        );
+      }
+      fetchWaitlistAlerts();
+      window.dispatchEvent(new Event('waitlistUpdated'));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to create availability alert.');
+    } finally {
+      setAlertSubmitting(false);
+    }
+  };
+
+  const handleRemoveWaitlistAlert = async (alertId) => {
+    try {
+      await deleteWaitlistAlert(alertId);
+      setWaitlistAlerts((prev) => prev.filter((a) => a.id !== alertId));
+      window.dispatchEvent(new Event('waitlistUpdated'));
+    } catch (err) {
+      setError('Failed to remove alert.');
+    }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const bayCode = params.get('bay');
+    if (!bayCode || loading || slots.length === 0) return;
+
+    const targetSlot = slots.find(
+      (s) => s.location?.toLowerCase() === bayCode.toLowerCase()
+    );
+    if (targetSlot) {
+      setSelectedSlot(targetSlot);
+    }
+    navigate('/', { replace: true });
+  }, [location.search, loading, slots, navigate]);
+
   const activeSelectedSlot = selectedSlot
     ? slots.find((s) => s.id === selectedSlot.id) || selectedSlot
     : null;
@@ -165,7 +237,8 @@ const HomePage = ({ user }) => {
       setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
       setSelectedSlot(null);
     } catch (err) {
-      setError('Failed to reserve slot.');
+      setError(err.response?.data?.message || 'Failed to reserve slot.');
+      fetchSlots(false);
     } finally {
       setActionLoading(false);
     }
@@ -184,8 +257,9 @@ const HomePage = ({ user }) => {
       });
       setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
       setSelectedSlot(null);
+      window.dispatchEvent(new Event('waitlistUpdated'));
     } catch (err) {
-      setError('Failed to cancel reservation.');
+      setError(err.response?.data?.message || 'Failed to cancel reservation.');
     } finally {
       setActionLoading(false);
     }
@@ -374,8 +448,131 @@ const HomePage = ({ user }) => {
           </div>
           <h3 className="empty-title">No available bays</h3>
           <p className="empty-description">
-            All parking bays are currently reserved or occupied. You can request a share on a reserved bay below.
+            All parking bays are currently reserved or occupied. Request a share on a reserved bay below, or set an availability alert.
           </p>
+        </div>
+      )}
+
+      {user && (
+        <div
+          style={{
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border-hairline)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '14px 18px',
+            marginBottom: 24,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div className="flex items-center gap-2" style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>
+            <LuBell size={16} strokeWidth={1.6} style={{ color: 'var(--accent)' }} />
+            <span>
+              <strong>Bay availability alerts:</strong> Get notified as soon as a bay opens up.
+            </span>
+          </div>
+          <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
+            <select
+              aria-label="Alert vehicle type"
+              className="slot-modal-input"
+              style={{ width: 130, minHeight: 36, height: 36, padding: '0 10px', fontSize: '13px' }}
+              value={alertVehicleType}
+              onChange={(e) => setAlertVehicleType(e.target.value)}
+            >
+              <option value="car">Car</option>
+              <option value="suv">SUV</option>
+              <option value="bike">Bike</option>
+              <option value="van">Van</option>
+              <option value="minibus">Minibus</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleCreateWaitlistAlert}
+              disabled={alertSubmitting}
+              className="retry-button"
+              style={{ height: 36, padding: '0 14px', fontSize: '13px' }}
+            >
+              {alertSubmitting ? 'Adding...' : 'Notify me'}
+            </button>
+          </div>
+          {waitlistAlerts.length > 0 && (
+            <div className="flex items-center gap-2" style={{ width: '100%', flexWrap: 'wrap' }}>
+              {waitlistAlerts.map((alert) => (
+                <span
+                  key={alert.id}
+                  className="slot-pill"
+                  style={{
+                    backgroundColor:
+                      alert.status === 'NOTIFIED'
+                        ? 'var(--status-available-bg)'
+                        : 'var(--bg-raised)',
+                    color:
+                      alert.status === 'NOTIFIED'
+                        ? 'var(--status-available)'
+                        : 'var(--text-secondary)',
+                    border: '1px solid var(--border-hairline)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                  }}
+                >
+                  <span>
+                    {formatVehicleType(alert.vehicleType)}
+                    {alert.status === 'NOTIFIED'
+                      ? ` — ${alert.notifiedSlotLocation || 'Bay'} open!`
+                      : ' (Watching)'}
+                  </span>
+                  {alert.status === 'NOTIFIED' && alert.notifiedSlotLocation && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const match = slots.find(
+                          (s) =>
+                            s.location?.toLowerCase() ===
+                            alert.notifiedSlotLocation.toLowerCase()
+                        );
+                        if (match) {
+                          setSelectedSlot(match);
+                        }
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 0,
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        textDecoration: 'underline',
+                        color: 'inherit',
+                      }}
+                    >
+                      Open
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveWaitlistAlert(alert.id)}
+                    aria-label="Remove waitlist alert"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: 0,
+                      display: 'inline-flex',
+                      color: 'inherit',
+                    }}
+                  >
+                    <LuTrash2 size={12} strokeWidth={1.6} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -450,6 +647,12 @@ const HomePage = ({ user }) => {
               if (outcome === 'ACCEPTED') {
                 setShareStatusNotice('Slot sharing accepted. The bay has been assigned to the requesting driver.');
               }
+            }}
+            onBookingScheduled={(scheduledSlot) => {
+              fetchSlots(false);
+              setShareStatusNotice(
+                `Future booking scheduled for bay ${scheduledSlot.location}. It will activate automatically once the current reservation ends.`
+              );
             }}
           />
         </div>

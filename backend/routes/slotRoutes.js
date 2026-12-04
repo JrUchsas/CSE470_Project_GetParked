@@ -5,12 +5,20 @@ const {
   createSlot,
   updateSlot,
   deleteSlot,
+  createScheduledBooking,
+  getMyBookings,
+  cancelScheduledBooking,
 } = require('../controllers/slotController');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
-// Route for getting all slots and creating a new one
-router.route('/').get(getSlots).post(createSlot);
+router.get('/bookings/my', protect, getMyBookings);
+router.delete('/bookings/:bookingId', protect, cancelScheduledBooking);
+router.post('/:id/bookings', protect, createScheduledBooking);
 
-// Route for updating and deleting a specific slot by ID
-router.route('/:id').put(updateSlot).delete(deleteSlot);
+router.route('/').get(getSlots).post(protect, authorize('admin'), createSlot);
+router
+  .route('/:id')
+  .put(protect, updateSlot)
+  .delete(protect, authorize('admin'), deleteSlot);
 
 module.exports = router;

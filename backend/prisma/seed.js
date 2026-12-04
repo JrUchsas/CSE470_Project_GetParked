@@ -1,10 +1,8 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
-
-const prisma = new PrismaClient();
+const prisma = require('./client');
 
 async function main() {
   const email = (process.env.ADMIN_EMAIL || 'admin@gmail.com').trim().toLowerCase();

@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { LuClock, LuShare2, LuX } from 'react-icons/lu';
-import { getRelevantPendingShareRequest } from '../services/api';
+import { LuClock, LuShare2, LuX, LuCalendarPlus } from 'react-icons/lu';
+import {
+  getRelevantPendingShareRequest,
+  createScheduledBooking,
+} from '../services/api';
 import ErrorModal from './ErrorModal';
 import ShareRequestNotificationModal from './ShareRequestNotificationModal';
 import { getVehicleIcon, formatVehicleType, BayPlate } from './VehicleIcons';
@@ -18,6 +21,7 @@ const SlotModal = ({
   actionLoading,
   onShareRequestClick,
   onShareRequestResolved,
+  onBookingScheduled,
 }) => {
   const isReserved = slot.status === 'Reserved';
   const isReservedByUser = user && slot.user && slot.user.id === user.id;
@@ -27,6 +31,8 @@ const SlotModal = ({
   const [bookingStart, setBookingStart] = useState('');
   const [bookingEnd, setBookingEnd] = useState('');
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [showScheduleLater, setShowScheduleLater] = useState(false);
+  const [schedulingLater, setSchedulingLater] = useState(false);
   const minStartDateTime = useMemo(() => new Date().toISOString(), []);
 
   useEffect(() => {
@@ -83,6 +89,50 @@ const SlotModal = ({
 
     onReserve(slot, bookingStart, bookingEnd, selectedVehicleId);
   };
+
+  const handleScheduleLaterClick = async () => {
+    const selectedVehicle = userVehicles.find((v) => v.id === selectedVehicleId);
+    if (!selectedVehicle) {
+      setError('Please select a vehicle.');
+      return;
+    }
+    if (
+      slot.type &&
+      selectedVehicle.type &&
+      selectedVehicle.type.toLowerCase() !== slot.type.toLowerCase()
+    ) {
+      setError(
+        `This bay is reserved for a ${formatVehicleType(slot.type)}. Select a matching vehicle.`
+      );
+      return;
+    }
+    if (!bookingStart || !bookingEnd) {
+      setError('Please select both start and end times.');
+      return;
+    }
+    if (new Date(bookingEnd) <= new Date(bookingStart)) {
+      setError('End time must be after start time.');
+      return;
+    }
+
+    setSchedulingLater(true);
+    try {
+      await createScheduledBooking(slot.id, {
+        vehicleId: selectedVehicleId,
+        bookingStart: new Date(bookingStart).toISOString(),
+        bookingEnd: new Date(bookingEnd).toISOString(),
+      });
+      setShowScheduleLater(false);
+      onBookingScheduled?.(slot);
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to schedule later booking.');
+    } finally {
+      setSchedulingLater(false);
+    }
+  };
+
+  const upcomingBookings = (slot.bookings || []).filter((b) => b.status === 'SCHEDULED');
 
   const selectedVehicle = userVehicles.find((v) => v.id === selectedVehicleId);
 
@@ -187,6 +237,83 @@ const SlotModal = ({
                   </>
                 )}
               </div>
+
+              {upcomingBookings.length > 0 && (
+                <div className="reservation-info" style={{ marginTop: 10 }}>
+                  <h4 className="reservation-title">Upcoming scheduled windows</h4>
+                  {upcomingBookings.map((b) => (
+                    <div key={b.id} className="reservation-item">
+                      <span className="reservation-label">{b.user?.name || 'Driver'}</span>
+                      <span className="reservation-value tabular-nums" style={{ fontSize: '12px' }}>
+                        {new Date(b.bookingStart).toLocaleString()} — {new Date(b.bookingEnd).toLocaleTimeString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {showScheduleLater && (
+                <div className="slot-modal-form" style={{ marginTop: 14 }}>
+                  <div className="form-group">
+                    <label className="slot-modal-label">
+                      <span>Vehicle</span>
+                    </label>
+                    <select
+                      className="slot-modal-input"
+                      value={selectedVehicleId}
+                      onChange={(e) => setSelectedVehicleId(e.target.value)}
+                    >
+                      {userVehicles && userVehicles.length > 0 ? (
+                        userVehicles.map((vehicle) => (
+                          <option key={vehicle.id} value={vehicle.id}>
+                            {vehicle.licensePlate} ({vehicle.model} — {formatVehicleType(vehicle.type)})
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">No vehicles registered</option>
+                      )}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <DateTimePicker
+                      value={bookingStart}
+                      onChange={setBookingStart}
+                      label="Later start time"
+                      icon={<LuClock size={16} strokeWidth={1.5} />}
+                      minDateTime={minStartDateTime}
+                      placeholder="Select non-overlapping start time"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <DateTimePicker
+                      value={bookingEnd}
+                      onChange={setBookingEnd}
+                      label="Later end time"
+                      icon={<LuClock size={16} strokeWidth={1.5} />}
+                      minDateTime={bookingStart || minStartDateTime}
+                      placeholder="Select non-overlapping end time"
+                    />
+                  </div>
+                  <div className="action-buttons-group">
+                    <button
+                      type="button"
+                      onClick={handleScheduleLaterClick}
+                      className="slot-modal-btn primary"
+                      disabled={schedulingLater || !bookingStart || !bookingEnd || !selectedVehicleId}
+                    >
+                      {schedulingLater ? 'Scheduling...' : 'Confirm future booking'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowScheduleLater(false)}
+                      className="slot-modal-btn secondary"
+                      disabled={schedulingLater}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -286,13 +413,25 @@ const SlotModal = ({
                   userVehicles.some(
                     (v) => !slot.type || v.type?.toLowerCase() === slot.type?.toLowerCase()
                   ) ? (
-                  <button
-                    onClick={() => onShareRequestClick(slot)}
-                    className="slot-modal-btn primary"
-                  >
-                    <LuShare2 size={15} strokeWidth={1.5} />
-                    <span>Share slot</span>
-                  </button>
+                  <div className="action-buttons-group" style={{ width: '100%' }}>
+                    <button
+                      onClick={() => onShareRequestClick(slot)}
+                      className="slot-modal-btn primary"
+                    >
+                      <LuShare2 size={15} strokeWidth={1.5} />
+                      <span>Share slot</span>
+                    </button>
+                    {!showScheduleLater && (
+                      <button
+                        type="button"
+                        onClick={() => setShowScheduleLater(true)}
+                        className="slot-modal-btn secondary"
+                      >
+                        <LuCalendarPlus size={15} strokeWidth={1.5} />
+                        <span>Book later time</span>
+                      </button>
+                    )}
+                  </div>
                 ) : !isAdmin ? (
                   <button className="slot-modal-btn disabled" disabled>
                     Vehicle type mismatch

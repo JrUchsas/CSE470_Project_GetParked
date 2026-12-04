@@ -35,6 +35,26 @@ export const signupUser = async (formData) => {
   return data;
 };
 
+export const forgotPassword = async (email) => {
+  const { data } = await API.post('/auth/forgot-password', { email });
+  return data;
+};
+
+export const resetPassword = async (payload) => {
+  const { data } = await API.post('/auth/reset-password', payload);
+  return data;
+};
+
+export const getMyProfile = async () => {
+  const { data } = await API.get('/auth/me');
+  return data;
+};
+
+export const updateMyProfile = async (payload) => {
+  const { data } = await API.put('/auth/me', payload);
+  return data;
+};
+
 
 // --- SLOT API CALLS ---
 export const getSlots = async () => {
@@ -54,6 +74,21 @@ export const updateSlot = async (id, slotData) => {
 
 export const deleteSlot = async (id) => {
   const { data } = await API.delete(`/slots/${id}`);
+  return data;
+};
+
+export const createScheduledBooking = async (slotId, bookingData) => {
+  const { data } = await API.post(`/slots/${slotId}/bookings`, bookingData);
+  return data;
+};
+
+export const getMyBookings = async () => {
+  const { data } = await API.get('/slots/bookings/my');
+  return data;
+};
+
+export const cancelScheduledBooking = async (bookingId) => {
+  const { data } = await API.delete(`/slots/bookings/${bookingId}`);
   return data;
 };
 
@@ -135,8 +170,11 @@ export const getAllReservationHistory = async () => {
   return data;
 };
 
-export const updatePaymentStatus = async (id, paymentStatus) => {
-  const { data } = await API.put(`/reservation-history/${id}/payment`, { paymentStatus });
+export const updatePaymentStatus = async (id, paymentStatus, paymentPayload = {}) => {
+  const { data } = await API.put(`/reservation-history/${id}/payment`, {
+    paymentStatus,
+    ...paymentPayload,
+  });
   return data;
 };
 
@@ -258,5 +296,21 @@ export const sendShareMessage = async (id, messageData) => {
 
 export const getShareMessages = async (id) => {
   const { data } = await API.get(`/share/requests/${id}/messages`);
+  return data;
+};
+
+// --- WAITLIST ALERTS API CALLS ---
+export const createWaitlistAlert = async (payload) => {
+  const { data } = await API.post('/waitlist', payload);
+  return data;
+};
+
+export const getMyWaitlistAlerts = async () => {
+  const { data } = await API.get('/waitlist/my');
+  return data;
+};
+
+export const deleteWaitlistAlert = async (id) => {
+  const { data } = await API.delete(`/waitlist/${id}`);
   return data;
 };

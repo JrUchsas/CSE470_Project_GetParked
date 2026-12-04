@@ -6,12 +6,14 @@ A smart parking management and reservation web application built for **CSE470**.
 
 ## Features
 
-- **Smart Slot Booking:** Browse available parking slots by floor, spot type, and status, reserve spaces for custom durations, and jump straight to active sessions from the Occupied bays card.
+- **Smart Slot Booking & Scheduled Windows:** Browse available bays by vehicle type and status, reserve with atomic double-booking protection, schedule non-overlapping future windows (`Book later time`) with automatic promotion when the active stay ends, and jump straight to active sessions from the Occupied bays card.
+- **Bay Availability Waitlist Alerts (`Notify me`):** Watch any vehicle type (`Car`, `SUV`, `Bike`, `Van`, `Minibus`), get notified immediately when a matching bay is free (or when one opens up), and click the notification to jump straight to that bay's reservation popup.
+- **Account Profile & Password Recovery:** Manage driver details, change passwords, view trip/spend stats, and cancel scheduled bookings on `/profile`, plus recover forgotten passwords via 15-minute reset codes on `/auth`.
 - **Vehicle Management:** Register, update, and remove user vehicles (`Car`, `SUV`, `Motorcycle`, etc.) with distinct vehicle icons and license plates.
-- **Check-In, Check-Out & Overstay Detection:** Track active stays, calculate parking fees automatically, open an instant post-checkout payment modal (with PDF invoice download and inline star-rating feedback after payment), and flag overstayed reservations hourly (`node-cron` locally, Vercel Schedules in production).
-- **Reservation History, Invoices & Payments:** Browse reservation history as a clickable list, open full session & fee details, delete entries, settle pending payments, and download formatted PDF invoices (`jsPDF`).
+- **Check-In, Check-Out & Automated Maintenance:** Track active stays, calculate parking fees automatically via shared pricing rules, open an instant post-checkout payment modal (with PDF invoice download and inline star-rating feedback after payment), flag overstayed reservations, and auto-release expired no-show reservations (`node-cron` locally, Vercel Schedules in production).
+- **Sandbox Checkout, Invoices & Payments:** Settle pending fees using `Card`, `bKash / Nagad`, or `Gate Wallet` sandbox methods with transaction reference tracking (`TXN-...`), unified violation penalty calculation, and formatted PDF invoices (`jsPDF`).
 - **Slot Sharing & Notifications:** Request a share on another driver's reserved bay (`Share slot`, with matching vehicle validation and pre-filled reservation times), notify the current reservation holder in real time via header bell alerts and popups, track incoming/sent requests and chat messages, and automatically remove the previous reservation and reassign the bay to the requester when accepted.
-- **Admin Dashboard & Analytics:** Monitor revenue trends, bay occupancy, feedback rating distribution, vehicle-type usage (`Recharts`), recent reviews, top bays, and manage users, slots, reservations, violations, and feedback from role-protected admin routes.
+- **Admin Dashboard, Analytics & CSV Export:** Monitor revenue trends, bay occupancy, feedback rating distribution, vehicle-type usage (`Recharts`), recent reviews, top bays, manage users/slots/reservations/violations/feedback from role-protected admin routes, and export payment invoices, reservations, and summary reports to CSV.
 
 ---
 
@@ -35,6 +37,8 @@ GetParked/
 │   │   └── seed.js         # Default admin seeder
 │   ├── routes/
 │   ├── services/
+│   ├── tests/              # Automated Node test suite (`npm test`)
+│   ├── utils/              # Shared pricing and slot lifecycle helpers
 │   └── server.js
 ├── frontend/               # React + CRACO + Tailwind client
 │   └── src/
@@ -87,10 +91,11 @@ npx prisma db seed
 >
 > You can override these before running the seed using `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ADMIN_NAME` environment variables. Be sure to change or rotate this password for live/public deployments.
 
-Start the backend server:
+Start the backend server (or run `npm test` to execute the backend test suite):
 
 ```bash
 npm start
+npm test
 ```
 
 ### 3. Configure & Run Frontend (or Run Everything Together)
@@ -119,14 +124,15 @@ npm start
 All backend routes are mounted in [backend/server.js](./backend/server.js):
 
 - `GET /api` — API health check
-- `/api/auth` — User registration, login, and password recovery
-- `/api/slots` — Parking slot CRUD and availability queries
-- `/api/vehicles` — User vehicle management
-- `/api/parking` — Check-in, check-out, and parking operations
-- `/api/reservation-history` — Reservation records, violations, owner/admin deletion, and updates
-- `/api/users` — User profile and admin user management
-- `/api/payment-invoices` — Billing and invoice history
-- `/api/admin` — Admin routes
+- `/api/auth` — User registration, login, password recovery, and profile management (`/me`)
+- `/api/slots` — Parking bay CRUD, atomic reservation, and scheduled future bookings
+- `/api/vehicles` — User vehicle management (protected by ownership/admin)
+- `/api/parking` — Check-in, check-out, and parking session operations
+- `/api/reservation-history` — Reservation records, sandbox checkout, violations, and owner/admin management
+- `/api/users` — Admin user management
+- `/api/payment-invoices` — Billing, transaction receipts, and invoice history
+- `/api/admin` — Admin analytics routes
 - `/api/feedback` — User feedback submission and admin review
 - `/api/share` — Slot sharing requests and messaging
-- `POST /api/cron/overstay` — Protected hourly overstay check endpoint (`Bearer <CRON_SECRET>`)
+- `/api/waitlist` — Bay availability waitlist alerts (`Notify me`)
+- `POST /api/cron/overstay` — Protected hourly overstay & expired reservation cleanup (`Bearer <CRON_SECRET>`)

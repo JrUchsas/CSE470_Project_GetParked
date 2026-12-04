@@ -165,6 +165,26 @@ const acceptAndTransferSlot = async (id, userId) => {
     include: { user: true, vehicle: true },
   });
 
+  // Sync Booking records: close previous active booking and create one for the new driver
+  await prisma.booking.updateMany({
+    where: {
+      slotId: shareRequest.slotId,
+      status: 'ACTIVE',
+    },
+    data: { status: 'CANCELLED' },
+  });
+
+  await prisma.booking.create({
+    data: {
+      slotId: shareRequest.slotId,
+      userId: shareRequest.requesterId,
+      vehicleId: matchingVehicle.id,
+      bookingStart: shareRequest.requestedStartTime,
+      bookingEnd: shareRequest.requestedEndTime,
+      status: 'ACTIVE',
+    },
+  });
+
   const updatedRequest = await prisma.shareRequest.update({
     where: { id },
     data: { status: 'ACCEPTED' },

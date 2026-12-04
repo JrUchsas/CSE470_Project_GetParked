@@ -9,9 +9,14 @@ const reservationHistoryRoutes = require('./routes/reservationHistoryRoutes');
 const userRoutes = require('./routes/userRoutes');
 const paymentInvoiceRoutes = require('./routes/paymentInvoiceRoutes');
 const adminRoutes = require('./routes/adminRoutes');
-const { startScheduler, checkOverstayedReservations } = require('./services/scheduler');
+const {
+  startScheduler,
+  checkOverstayedReservations,
+  releaseExpiredReservations,
+} = require('./services/scheduler');
 const feedbackRoutes = require('./routes/feedbackRoutes');
 const shareRoutes = require('./routes/shareRoutes');
+const waitlistRoutes = require('./routes/waitlistRoutes');
 
 dotenv.config();
 
@@ -34,8 +39,11 @@ app.post('/api/cron/overstay', async (req, res) => {
     return res.status(401).json({ message: 'Unauthorized' });
   }
   try {
-    const flaggedCount = await checkOverstayedReservations();
-    return res.json({ ok: true, flaggedCount });
+    const [flaggedCount, releasedCount] = await Promise.all([
+      checkOverstayedReservations(),
+      releaseExpiredReservations(),
+    ]);
+    return res.json({ ok: true, flaggedCount, releasedCount });
   } catch (error) {
     console.error('Scheduled overstay check failed:', error);
     return res.status(500).json({ message: 'Failed to process overstay check' });
@@ -53,6 +61,7 @@ app.use('/api/payment-invoices', paymentInvoiceRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/share', shareRoutes);
+app.use('/api/waitlist', waitlistRoutes);
 
 const PORT = process.env.PORT || 5000;
 

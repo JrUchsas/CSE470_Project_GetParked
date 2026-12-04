@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client-v2"
 }
 
 datasource db {
@@ -25,6 +26,8 @@ model User {
   shareRequestsAsOriginalUser ShareRequest[] @relation("OriginalUserShareRequests")
   shareRequestsAsRequester    ShareRequest[] @relation("RequesterShareRequests")
   shareMessages               ShareMessage[]
+  bookings                    Booking[]
+  waitlistAlerts              WaitlistAlert[]
 }
 
 model Vehicle {
@@ -40,6 +43,7 @@ model Vehicle {
   slots            Slot[]           @relation("Slot_vehicle")
   parkingSessions ParkingSession[]
   reservationHistory ReservationHistory[]
+  bookings        Booking[]
 }
 
 model ParkingSession {
@@ -72,6 +76,8 @@ model Slot {
   parkingSessions ParkingSession[]
   reservationHistory ReservationHistory[]
   shareRequests ShareRequest[]
+  bookings      Booking[]
+  waitlistAlerts WaitlistAlert[]
 }
 
 model ReservationHistory {
@@ -132,6 +138,8 @@ model PaymentInvoice {
 
   // Payment details
   paymentMethod         String   @default("Online") // Payment method
+  transactionId         String?  // Sandbox/gateway transaction reference
+  paymentAccount        String?  // Masked card/mobile reference
   paymentDate           DateTime @default(now())
   paymentStatus         String   @default("Paid")
 
@@ -175,4 +183,33 @@ model ShareMessage {
   sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
   content        String
   createdAt      DateTime     @default(now())
+}
+
+model Booking {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  slotId       String   @db.ObjectId
+  slot         Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  userId       String   @db.ObjectId
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId    String   @db.ObjectId
+  vehicle      Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  bookingStart DateTime
+  bookingEnd   DateTime
+  status       String   @default("ACTIVE") // ACTIVE, SCHEDULED, COMPLETED, CANCELLED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model WaitlistAlert {
+  id                   String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId               String    @db.ObjectId
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleType          String
+  slotId               String?   @db.ObjectId
+  slot                 Slot?     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  status               String    @default("ACTIVE") // ACTIVE, NOTIFIED, CANCELLED
+  notifiedSlotLocation String?
+  notifiedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 }

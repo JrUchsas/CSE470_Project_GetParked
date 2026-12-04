@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { LuTriangleAlert, LuCreditCard, LuReceipt } from 'react-icons/lu';
 import { getReservationHistoryById, updatePaymentStatus } from '../services/api';
 import { BayPlate, formatVehicleType } from '../components/VehicleIcons';
+import SandboxPaymentFields, { validateSandboxPaymentClient } from '../components/SandboxPaymentFields';
 import '../styles/custom-styles.css';
 import '../styles/custom-payment.css';
 
@@ -12,7 +13,10 @@ const PaymentPage = () => {
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [paymentError, setPaymentError] = useState('');
   const [paymentProcessing, setPaymentProcessing] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('Card');
+  const [paymentDetails, setPaymentDetails] = useState({ provider: 'bKash' });
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -32,12 +36,22 @@ const PaymentPage = () => {
 
   const handlePayNow = async () => {
     if (!history) return;
+    const validationError = validateSandboxPaymentClient(paymentMethod, paymentDetails);
+    if (validationError) {
+      setPaymentError(validationError);
+      return;
+    }
+
+    setPaymentError('');
     setPaymentProcessing(true);
     try {
-      await updatePaymentStatus(history.id, 'Paid');
+      await updatePaymentStatus(history.id, 'Paid', {
+        paymentMethod,
+        paymentDetails,
+      });
       navigate('/reservation-history');
     } catch (err) {
-      setError('Failed to process payment. Please try again.');
+      setPaymentError(err.response?.data?.error || 'Failed to process payment. Please try again.');
     } finally {
       setPaymentProcessing(false);
     }
@@ -192,6 +206,23 @@ const PaymentPage = () => {
             <span className="detail-value">{totalAmountDue} Taka</span>
           </div>
         </div>
+
+        {history.paymentStatus !== 'Paid' && (
+          <div className="invoice-section">
+            <SandboxPaymentFields
+              paymentMethod={paymentMethod}
+              onMethodChange={setPaymentMethod}
+              paymentDetails={paymentDetails}
+              onDetailsChange={setPaymentDetails}
+              disabled={paymentProcessing}
+            />
+            {paymentError && (
+              <p className="text-danger" style={{ marginTop: 10 }}>
+                {paymentError}
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="invoice-footer">
           {history.paymentStatus === 'Paid' ? (

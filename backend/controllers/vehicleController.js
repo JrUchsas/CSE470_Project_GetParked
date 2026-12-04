@@ -1,9 +1,12 @@
-const { calculateParkingCharges } = require('./parkingController');
+const { calculateParkingCharges } = require('../utils/pricing');
+const { releaseOrPromoteSlot } = require('../utils/slotLifecycle');
 const prisma = require('../prisma/client');
 
 // Create a new vehicle
 const createVehicle = async (req, res) => {
-  const { licensePlate, model, color, type, ownerId } = req.body;
+  const { licensePlate, model, color, type, ownerId: requestedOwnerId } = req.body;
+  const ownerId =
+    req.user?.role === 'admin' && requestedOwnerId ? requestedOwnerId : req.user?.id || requestedOwnerId;
   if (!licensePlate || !model || !color || !type || !ownerId) {
     return res.status(400).json({ error: 'All vehicle fields are required' });
   }
@@ -29,6 +32,9 @@ const createVehicle = async (req, res) => {
 // Get all vehicles for a user
 const getVehiclesByOwner = async (req, res) => {
   const { ownerId } = req.params;
+  if (req.user && req.user.role !== 'admin' && req.user.id !== ownerId) {
+    return res.status(403).json({ error: 'Not authorized to view another user\'s vehicles' });
+  }
   try {
     const vehicles = await prisma.vehicle.findMany({
       where: { ownerId },
@@ -48,6 +54,9 @@ const updateVehicle = async (req, res) => {
     const existingVehicle = await prisma.vehicle.findUnique({ where: { id } });
     if (!existingVehicle) {
       return res.status(404).json({ error: 'Vehicle not found' });
+    }
+    if (req.user && req.user.role !== 'admin' && existingVehicle.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Not authorized to update this vehicle' });
     }
 
     let message = 'Vehicle updated successfully.';
@@ -109,17 +118,13 @@ const updateVehicle = async (req, res) => {
             },
           });
 
-          // Clear the slot back to Available
-          await prisma.slot.update({
-            where: { id: session.slot.id },
-            data: {
-              status: 'Available',
-              reservedBy: null,
-              vehicleId: null,
-              bookingStart: null,
-              bookingEnd: null,
-            },
+          await prisma.booking.updateMany({
+            where: { slotId: session.slot.id, status: 'ACTIVE' },
+            data: { status: 'COMPLETED' },
           });
+
+          // Clear or promote the slot
+          await releaseOrPromoteSlot(session.slot.id);
 
           message += ` Reservation for slot ${session.slot.location} was closed due to vehicle type mismatch.`;
         }
@@ -148,6 +153,13 @@ const updateVehicle = async (req, res) => {
 const deleteVehicle = async (req, res) => {
   const { id } = req.params;
   try {
+    const existingVehicle = await prisma.vehicle.findUnique({ where: { id } });
+    if (!existingVehicle) {
+      return res.status(404).json({ error: 'Vehicle not found' });
+    }
+    if (req.user && req.user.role !== 'admin' && existingVehicle.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Not authorized to delete this vehicle' });
+    }
     await prisma.vehicle.delete({
       where: { id },
     });

@@ -1,4 +1,6 @@
 const prisma = require('../prisma/client');
+const { calculateParkingCharges } = require('../utils/pricing');
+const { releaseOrPromoteSlot } = require('../utils/slotLifecycle');
 
 // Helper function to check if current time is within reservation window
 const isTimeWithinReservation = (currentTime, bookingStart, bookingEnd) => {
@@ -12,44 +14,6 @@ const isTimeWithinReservation = (currentTime, bookingStart, bookingEnd) => {
   const allowedEnd = new Date(end.getTime());
 
   return now >= allowedStart && now <= allowedEnd;
-};
-
-// Shared helper for fee & violation calculation
-const calculateParkingCharges = (vehicleTypeRaw, checkInTimeRaw, checkOutTime, bookingEndRaw) => {
-  const checkInTime = new Date(checkInTimeRaw);
-  const durationMinutes = Math.max(1, Math.ceil((checkOutTime - checkInTime) / (1000 * 60)));
-
-  let hourlyRate = 0;
-  const vehicleType = (vehicleTypeRaw || '').toLowerCase();
-
-  if (vehicleType === 'car' || vehicleType === 'suv') {
-    hourlyRate = 120;
-  } else if (vehicleType === 'van' || vehicleType === 'minibus') {
-    hourlyRate = 140;
-  } else if (vehicleType === 'bike') {
-    hourlyRate = 100;
-  }
-
-  const ratePerMinute = hourlyRate / 60;
-  const parkingFee = Math.round(ratePerMinute * durationMinutes);
-  const onlineReservationFee = 20;
-  let finalCalculatedFee = parkingFee + onlineReservationFee;
-
-  let violationType = null;
-  let penaltyFee = 0;
-  if (bookingEndRaw) {
-    const bookingEnd = new Date(bookingEndRaw);
-    if (!isNaN(bookingEnd.getTime()) && checkOutTime > bookingEnd) {
-      const overstayMinutes = Math.ceil((checkOutTime - bookingEnd) / (1000 * 60));
-      if (overstayMinutes > 0) {
-        violationType = 'Overstay';
-        penaltyFee = Math.round(overstayMinutes * 1); // 1 Taka per minute
-        finalCalculatedFee += penaltyFee;
-      }
-    }
-  }
-
-  return { durationMinutes, finalCalculatedFee, violationType, penaltyFee };
 };
 
 // Shared helper to finalize a parking session check-out
@@ -97,16 +61,23 @@ const finalizeCheckOutSession = async (parkingSession) => {
     },
   });
 
-  await prisma.slot.update({
-    where: { id: parkingSession.slotId },
-    data: {
-      status: 'Available',
-      reservedBy: null,
-      vehicleId: null,
-      bookingStart: null,
-      bookingEnd: null,
+  await prisma.booking.updateMany({
+    where: {
+      slotId: parkingSession.slotId,
+      status: 'ACTIVE',
     },
+    data: { status: 'COMPLETED' },
   });
+
+  await prisma.shareRequest.updateMany({
+    where: {
+      slotId: parkingSession.slotId,
+      status: 'PENDING',
+    },
+    data: { status: 'CANCELLED' },
+  });
+
+  await releaseOrPromoteSlot(parkingSession.slotId);
 
   // Close any stale un-checked-out duplicate sessions for this bay cleanly
   await prisma.parkingSession.updateMany({
@@ -138,28 +109,29 @@ const checkIn = async (req, res) => {
 
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: vehicleId },
-      include: { owner: true }
+      include: { owner: true },
     });
     const slot = await prisma.slot.findUnique({
       where: { id: slotId },
-      include: { user: true, vehicle: true }
+      include: { user: true, vehicle: true },
     });
 
     if (!vehicle || !slot) {
       return res.status(404).json({ error: 'Vehicle or Slot not found' });
     }
 
-    // Check if slot is reserved
+    if (req.user.role !== 'admin' && vehicle.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Not authorized to check in this vehicle' });
+    }
+
     if (slot.status !== 'Reserved') {
       return res.status(400).json({ error: 'Slot must be reserved before check-in' });
     }
 
-    // Check if the slot is reserved by the vehicle owner
     if (slot.reservedBy !== vehicle.ownerId) {
       return res.status(403).json({ error: 'Slot is not reserved by this vehicle owner' });
     }
 
-    // Check if the reserved vehicle matches the check-in vehicle (if a vehicle was assigned)
     if (slot.vehicleId && slot.vehicleId !== vehicleId) {
       return res.status(400).json({ error: 'Vehicle does not match the reservation' });
     }
@@ -168,14 +140,13 @@ const checkIn = async (req, res) => {
       return res.status(400).json({ error: 'Vehicle type does not match slot type' });
     }
 
-    // Validate reservation time
     const currentTime = new Date();
     if (!isTimeWithinReservation(currentTime, slot.bookingStart, slot.bookingEnd)) {
       return res.status(400).json({
         error: 'Current time is not within your reserved slot time. You can check in 15 minutes before your reservation starts until your reservation ends.',
         currentTime: currentTime.toISOString(),
         reservationStart: slot.bookingStart,
-        reservationEnd: slot.bookingEnd
+        reservationEnd: slot.bookingEnd,
       });
     }
 
@@ -187,7 +158,6 @@ const checkIn = async (req, res) => {
       },
     });
 
-    // Update slot status to Occupied while preserving reservation details
     await prisma.slot.update({
       where: { id: slotId },
       data: {
@@ -209,15 +179,21 @@ const checkOut = async (req, res) => {
     const parkingSession = await prisma.parkingSession.findUnique({
       where: { id },
       include: {
-        vehicle: {
-          include: { owner: true }
-        },
-        slot: true
-      }
+        vehicle: { include: { owner: true } },
+        slot: true,
+      },
     });
 
     if (!parkingSession) {
       return res.status(404).json({ error: 'Parking session not found' });
+    }
+
+    if (
+      req.user.role !== 'admin' &&
+      parkingSession.vehicle?.ownerId !== req.user.id &&
+      parkingSession.slot?.reservedBy !== req.user.id
+    ) {
+      return res.status(403).json({ error: 'Not authorized to check out this session' });
     }
 
     if (parkingSession.checkOutTime) {
@@ -235,27 +211,26 @@ const checkOut = async (req, res) => {
 const getParkingSessionBySlot = async (req, res) => {
   const { slotId } = req.params;
   try {
-
     const parkingSession = await prisma.parkingSession.findFirst({
       where: {
-        slotId: slotId,
+        slotId,
         OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
-      }, // Find active session
+      },
       include: {
         vehicle: true,
-        slot: true
+        slot: true,
       },
       orderBy: { checkInTime: 'desc' },
     });
 
     if (!parkingSession) {
       const allSessionsCount = await prisma.parkingSession.count({
-        where: { slotId: slotId },
+        where: { slotId },
       });
 
       return res.status(404).json({
         error: 'No active parking session found for this slot',
-        slotId: slotId,
+        slotId,
         allSessions: allSessionsCount,
       });
     }
@@ -269,20 +244,20 @@ const getParkingSessionBySlot = async (req, res) => {
 // Get all parking sessions for a user
 const getParkingSessionsByUser = async (req, res) => {
   const { userId } = req.params;
+  if (req.user.role !== 'admin' && req.user.id !== userId) {
+    return res.status(403).json({ error: 'Not authorized to view another user\'s parking sessions' });
+  }
+
   try {
     const parkingSessions = await prisma.parkingSession.findMany({
       where: {
-        vehicle: {
-          ownerId: userId,
-        },
+        vehicle: { ownerId: userId },
       },
       include: {
-        vehicle: true, // Include vehicle details
-        slot: true,    // Include slot details
+        vehicle: true,
+        slot: true,
       },
-      orderBy: {
-        checkInTime: 'desc', // Order by most recent
-      },
+      orderBy: { checkInTime: 'desc' },
     });
     res.json(parkingSessions);
   } catch (error) {
@@ -290,16 +265,13 @@ const getParkingSessionsByUser = async (req, res) => {
   }
 };
 
-// Check-out by slot ID (alternative method)
+// Check-out by slot ID
 const checkOutBySlot = async (req, res) => {
   const { slotId } = req.params;
   try {
-
-    
-
     const parkingSession = await prisma.parkingSession.findFirst({
       where: {
-        slotId: slotId,
+        slotId,
         OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
       },
       include: { vehicle: true, slot: true },
@@ -308,28 +280,20 @@ const checkOutBySlot = async (req, res) => {
 
     if (!parkingSession) {
       const totalSessionsForSlot = await prisma.parkingSession.count({
-        where: { slotId: slotId },
+        where: { slotId },
       });
-      // Check if the slot status is inconsistent (shows Occupied but no active session)
       const slot = await prisma.slot.findUnique({ where: { id: slotId } });
 
       if (slot && slot.status === 'Occupied') {
+        if (req.user.role !== 'admin' && slot.reservedBy !== req.user.id) {
+          return res.status(403).json({ error: 'Not authorized to check out this bay' });
+        }
 
-        // Fix the slot status
-        await prisma.slot.update({
-          where: { id: slotId },
-          data: {
-            status: 'Available',
-            reservedBy: null,
-            vehicleId: null,
-            bookingStart: null,
-            bookingEnd: null,
-          },
-        });
+        await releaseOrPromoteSlot(slotId);
 
         return res.status(404).json({
           error: 'No active parking session found for this slot. Slot status has been corrected.',
-          slotId: slotId,
+          slotId,
           totalSessionsForSlot,
           statusFixed: true,
         });
@@ -337,15 +301,23 @@ const checkOutBySlot = async (req, res) => {
 
       return res.status(404).json({
         error: 'No active parking session found for this slot',
-        slotId: slotId,
+        slotId,
         totalSessionsForSlot,
       });
+    }
+
+    if (
+      req.user.role !== 'admin' &&
+      parkingSession.vehicle?.ownerId !== req.user.id &&
+      parkingSession.slot?.reservedBy !== req.user.id
+    ) {
+      return res.status(403).json({ error: 'Not authorized to check out this bay' });
     }
 
     if (!parkingSession.vehicle || !parkingSession.slot) {
       return res.status(404).json({
         error: 'Active parking session is missing linked vehicle or slot details.',
-        slotId: slotId,
+        slotId,
       });
     }
 
@@ -356,26 +328,23 @@ const checkOutBySlot = async (req, res) => {
   }
 };
 
-// Debug endpoint to check all parking sessions
+// Debug endpoint to check all parking sessions (admin)
 const getAllParkingSessions = async (req, res) => {
   try {
     const sessions = await prisma.parkingSession.findMany({
       include: {
         vehicle: true,
-        slot: true
+        slot: true,
       },
-      orderBy: {
-        checkInTime: 'desc'
-      }
+      orderBy: { checkInTime: 'desc' },
     });
 
-    // Also get active sessions count
-    const activeSessions = sessions.filter(session => !session.checkOutTime);
+    const activeSessions = sessions.filter((session) => !session.checkOutTime);
 
     res.json({
       totalSessions: sessions.length,
       activeSessions: activeSessions.length,
-      sessions: sessions.map(session => ({
+      sessions: sessions.map((session) => ({
         id: session.id,
         slotId: session.slotId,
         slotLocation: session.slot?.location,
@@ -384,50 +353,35 @@ const getAllParkingSessions = async (req, res) => {
         checkOutTime: session.checkOutTime,
         isActive: !session.checkOutTime,
         duration: session.duration,
-        fee: session.fee
-      }))
+        fee: session.fee,
+      })),
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to get parking sessions' });
   }
 };
 
-// Repair function to fix data inconsistencies
+// Repair function to fix data inconsistencies (admin)
 const repairSlotStatuses = async (req, res) => {
   try {
-
-    // Get all slots that show as Occupied
     const occupiedSlots = await prisma.slot.findMany({
       where: { status: 'Occupied' },
-      include: { vehicle: true }
+      include: { vehicle: true },
     });
 
     let repairedCount = 0;
 
     for (const slot of occupiedSlots) {
-      // Check if there's an active parking session for this slot
       const activeSessions = await prisma.parkingSession.findMany({
         where: { slotId: slot.id },
-        orderBy: { checkInTime: 'desc' }
+        orderBy: { checkInTime: 'desc' },
       });
 
-      const activeSession = activeSessions.find(session => !session.checkOutTime);
+      const activeSession = activeSessions.find((session) => !session.checkOutTime);
 
       if (!activeSession) {
-        // No active session but slot shows Occupied - fix it
-
-        await prisma.slot.update({
-          where: { id: slot.id },
-          data: {
-            status: 'Available',
-            reservedBy: null,
-            vehicleId: null,
-            bookingStart: null,
-            bookingEnd: null,
-          },
-        });
-
-        repairedCount++;
+        await releaseOrPromoteSlot(slot.id);
+        repairedCount += 1;
       }
     }
 
@@ -435,12 +389,12 @@ const repairSlotStatuses = async (req, res) => {
       message: 'Slot status repair completed',
       totalOccupiedSlots: occupiedSlots.length,
       repairedSlots: repairedCount,
-      details: occupiedSlots.map(slot => ({
+      details: occupiedSlots.map((slot) => ({
         id: slot.id,
         location: slot.location,
         status: slot.status,
-        vehiclePlate: slot.vehicle?.licensePlate
-      }))
+        vehiclePlate: slot.vehicle?.licensePlate,
+      })),
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to repair slot statuses' });

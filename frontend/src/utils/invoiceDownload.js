@@ -91,6 +91,12 @@ export const downloadInvoice = (invoice) => {
     y += 16;
     doc.text(`Contact: ${invoice.userContact}`, leftColX, y);
   }
+  if (invoice.transactionId) {
+    if (!invoice.userContact) {
+      y += 16;
+    }
+    doc.text(`Txn ID: ${invoice.transactionId}`, rightColX, y);
+  }
 
   y += 28;
 

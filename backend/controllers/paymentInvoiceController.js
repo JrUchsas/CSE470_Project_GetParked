@@ -1,4 +1,5 @@
 const prisma = require('../prisma/client');
+const { calculateInvoiceBreakdown } = require('../utils/pricing');
 
 // Generate unique invoice number
 const generateInvoiceNumber = () => {
@@ -8,7 +9,7 @@ const generateInvoiceNumber = () => {
 };
 
 // Create payment invoice when payment is completed
-const createPaymentInvoice = async (reservationHistoryId) => {
+const createPaymentInvoice = async (reservationHistoryId, paymentMeta = {}) => {
   try {
     // Get the reservation history with all related data
     const reservationHistory = await prisma.reservationHistory.findUnique({
@@ -24,23 +25,13 @@ const createPaymentInvoice = async (reservationHistoryId) => {
       throw new Error('Reservation history not found');
     }
 
-    // Calculate fee breakdown
-    const vehicleType = reservationHistory.vehicleType.toLowerCase();
-    let hourlyRate = 0;
-    
-    if (vehicleType === 'car' || vehicleType === 'suv') {
-      hourlyRate = 120;
-    } else if (vehicleType === 'van' || vehicleType === 'minibus') {
-      hourlyRate = 140;
-    } else if (vehicleType === 'bike') {
-      hourlyRate = 100;
-    }
-
+    const {
+      hourlyRate,
+      parkingFee,
+      onlineReservationFee,
+      totalAmount,
+    } = calculateInvoiceBreakdown(reservationHistory);
     const durationMinutes = reservationHistory.duration || 0;
-    const ratePerMinute = hourlyRate / 60;
-    const parkingFee = Math.round(ratePerMinute * durationMinutes);
-    const onlineReservationFee = 20;
-    const totalAmount = parkingFee + onlineReservationFee + (reservationHistory.penaltyFee || 0);
 
     // Create payment invoice
     const paymentInvoice = await prisma.paymentInvoice.create({
@@ -73,7 +64,9 @@ const createPaymentInvoice = async (reservationHistoryId) => {
         penaltyFee: reservationHistory.penaltyFee || 0,
         
         // Payment details
-        paymentMethod: 'Online',
+        paymentMethod: paymentMeta.paymentMethod || 'Online',
+        transactionId: paymentMeta.transactionId || null,
+        paymentAccount: paymentMeta.paymentAccount || null,
         paymentDate: new Date(),
         paymentStatus: 'Paid'
       }
@@ -104,6 +97,14 @@ const getPaymentInvoiceByReservationId = async (req, res) => {
 
     if (!paymentInvoice) {
       return res.status(404).json({ error: 'Payment invoice not found' });
+    }
+
+    if (
+      req.user &&
+      req.user.role !== 'admin' &&
+      paymentInvoice.reservationHistory?.userId !== req.user.id
+    ) {
+      return res.status(403).json({ error: 'Not authorized to view this invoice' });
     }
 
     res.json(paymentInvoice);
@@ -153,6 +154,14 @@ const getPaymentInvoiceByNumber = async (req, res) => {
 
     if (!paymentInvoice) {
       return res.status(404).json({ error: 'Payment invoice not found' });
+    }
+
+    if (
+      req.user &&
+      req.user.role !== 'admin' &&
+      paymentInvoice.reservationHistory?.userId !== req.user.id
+    ) {
+      return res.status(403).json({ error: 'Not authorized to view this invoice' });
     }
 
     res.json(paymentInvoice);

@@ -4,8 +4,8 @@ This is the backend for the GetParked application, a smart parking solution. Thi
 
 ## Features
 
-*   **User Authentication:** Secure user authentication using JSON Web Tokens (JWT).
-*   **API Endpoints:** A comprehensive set of API endpoints for managing users, vehicles, parking slots, reservations, and payments.
+*   **User Authentication & Profile:** JWT authentication, password recovery (`forgot-password` / `reset-password`), and profile management (`/me`).
+*   **Protected API Endpoints:** Role- and owner-protected endpoints for users, vehicles, parking slots, scheduled bookings, reservations, sandbox payments, slot sharing, and waitlist alerts.
 *   **Database:** A robust database schema for storing all the application data.
 *   **Error Handling:** A centralized error handling mechanism for handling all the API errors.
 
@@ -62,13 +62,14 @@ These instructions will get you a copy of the backend up and running on your loc
 The API endpoints are defined in the `routes` directory and mounted in `server.js`:
 
 *   **`GET /api`**: Health check
-*   **`authRoutes.js`**: `/api/auth` (`POST /api/auth/signup`, `POST /api/auth/login`)
+*   **`authRoutes.js`**: `/api/auth` (`signup`, `login`, `forgot-password`, `reset-password`, `me`)
 *   **`userRoutes.js`**: `/api/users`
 *   **`vehicleRoutes.js`**: `/api/vehicles`
-*   **`slotRoutes.js`**: `/api/slots`
+*   **`slotRoutes.js`**: `/api/slots` (bays + scheduled future bookings)
 *   **`parkingRoutes.js`**: `/api/parking`
 *   **`reservationHistoryRoutes.js`**: `/api/reservation-history`
 *   **`paymentInvoiceRoutes.js`**: `/api/payment-invoices`
 *   **`feedbackRoutes.js`**: `/api/feedback`
 *   **`shareRoutes.js`**: `/api/share`
-*   **`POST /api/cron/overstay`**: Scheduled overstay violation check (`Bearer <CRON_SECRET>`)
+*   **`waitlistRoutes.js`**: `/api/waitlist`
+*   **`POST /api/cron/overstay`**: Scheduled overstay & expired reservation cleanup (`Bearer <CRON_SECRET>`)

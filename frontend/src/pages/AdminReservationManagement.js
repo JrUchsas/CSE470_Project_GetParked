@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { LuClipboardList, LuTriangleAlert } from 'react-icons/lu';
+import { LuClipboardList, LuTriangleAlert, LuDownload } from 'react-icons/lu';
 import { getAllReservationHistory, updateReservation, deleteReservation } from '../services/api';
 import EditReservationModal from '../components/EditReservationModal';
 import { BayPlate } from '../components/VehicleIcons';
+import { downloadCsv } from '../utils/csvExport';
 import '../styles/custom-admin.css';
 
 const AdminReservationManagement = () => {
@@ -72,6 +73,47 @@ const AdminReservationManagement = () => {
             Inspect reservation history, violations, and payment status
           </p>
         </div>
+        <button
+          type="button"
+          className="admin-btn update"
+          disabled={reservations.length === 0}
+          onClick={() =>
+            downloadCsv(
+              `getparked-reservations-${new Date().toISOString().slice(0, 10)}.csv`,
+              [
+                'Driver',
+                'Vehicle Plate',
+                'Vehicle Model',
+                'Vehicle Type',
+                'Bay',
+                'Reserved Start',
+                'Reserved End',
+                'Duration (min)',
+                'Fee (Taka)',
+                'Payment Status',
+                'Violation Type',
+                'Penalty Fee (Taka)',
+              ],
+              reservations.map((res) => [
+                res.user?.name || 'N/A',
+                res.vehiclePlate,
+                res.vehicleModel,
+                res.vehicleType,
+                res.slotLocation,
+                formatDateTime(res.reservedStart),
+                formatDateTime(res.reservedEnd),
+                res.duration ?? '',
+                res.fee ?? 0,
+                res.paymentStatus,
+                res.violationType || 'None',
+                res.penaltyFee || 0,
+              ])
+            )
+          }
+        >
+          <LuDownload size={14} strokeWidth={1.75} />
+          <span>Export CSV</span>
+        </button>
       </div>
 
       {error && (

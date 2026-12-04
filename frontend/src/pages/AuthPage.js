@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { LuUser, LuMail, LuPhone, LuLock } from 'react-icons/lu';
 import GetParkedLogo from '../assets/getparked-logo.png';
-import { signupUser, loginUser } from '../services/api';
+import { signupUser, loginUser, forgotPassword, resetPassword } from '../services/api';
 import '../styles/custom-auth.css';
 
 const SAMPLE_BAYS = [
@@ -19,13 +19,18 @@ const EMPTY_FORM = {
 };
 
 const AuthPage = ({ onLogin }) => {
-  const [isLoginView, setIsLoginView] = useState(true);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot' | 'reset'
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const [resetToken, setResetToken] = useState('');
+  const [issuedDemoToken, setIssuedDemoToken] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [fieldsUnlocked, setFieldsUnlocked] = useState(false);
 
+  const isLoginView = authMode === 'login';
+  const isSignupView = authMode === 'signup';
   const { name, email, contact, password } = formData;
 
   const unlockField = (e) => {
@@ -35,12 +40,21 @@ const AuthPage = ({ onLogin }) => {
     }
   };
 
-  const handleToggleMode = () => {
-    setIsLoginView((prev) => !prev);
-    setFormData(EMPTY_FORM);
+  const switchMode = (nextMode) => {
+    setAuthMode(nextMode);
+    if (nextMode === 'login' || nextMode === 'signup') {
+      setFormData(EMPTY_FORM);
+      setResetToken('');
+      setIssuedDemoToken('');
+    }
     setShowPassword(false);
     setError('');
+    setStatusMessage('');
     setFieldsUnlocked(false);
+  };
+
+  const handleToggleMode = () => {
+    switchMode(isLoginView ? 'signup' : 'login');
   };
 
   const onChange = (e) =>
@@ -50,20 +64,34 @@ const AuthPage = ({ onLogin }) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setStatusMessage('');
     try {
-      if (isLoginView) {
+      if (authMode === 'login') {
         const data = await loginUser({ email, password });
         onLogin(data);
-      } else {
+      } else if (authMode === 'signup') {
         await signupUser({ name, email, contact, password });
         alert('Account created. Sign in to continue.');
-        setIsLoginView(true);
-        setFormData(EMPTY_FORM);
-        setShowPassword(false);
-        setFieldsUnlocked(false);
+        switchMode('login');
+      } else if (authMode === 'forgot') {
+        const res = await forgotPassword(email);
+        setStatusMessage(res.message || 'Reset code generated.');
+        if (res.resetToken) {
+          setIssuedDemoToken(res.resetToken);
+          setResetToken(res.resetToken);
+        }
+        setAuthMode('reset');
+      } else if (authMode === 'reset') {
+        const res = await resetPassword({
+          email,
+          token: resetToken,
+          newPassword: password,
+        });
+        switchMode('login');
+        setStatusMessage(res.message || 'Password reset successfully. Sign in below.');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to sign in. Please try again.');
+      setError(err.response?.data?.message || 'Action failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -108,20 +136,32 @@ const AuthPage = ({ onLogin }) => {
         </div>
 
         <div className="auth-card">
-          <h2 className="auth-title">{isLoginView ? 'Sign in' : 'Create account'}</h2>
+          <h2 className="auth-title">
+            {authMode === 'login'
+              ? 'Sign in'
+              : authMode === 'signup'
+              ? 'Create account'
+              : authMode === 'forgot'
+              ? 'Recover password'
+              : 'Reset password'}
+          </h2>
           <p className="auth-subtitle">
-            {isLoginView
+            {authMode === 'login'
               ? 'Enter your credentials to access your parking dashboard'
-              : 'Register a driver account to reserve parking bays'}
+              : authMode === 'signup'
+              ? 'Register a driver account to reserve parking bays'
+              : authMode === 'forgot'
+              ? 'Enter your email to generate a 15-minute reset code'
+              : 'Enter the reset code and choose a new password'}
           </p>
 
           <form
-            key={isLoginView ? 'login' : 'signup'}
+            key={authMode}
             className="auth-form"
             onSubmit={onSubmit}
             autoComplete="off"
           >
-            {!isLoginView && (
+            {isSignupView && (
               <div className="auth-field">
                 <label className="auth-label" htmlFor="signup-name">
                   <LuUser size={15} strokeWidth={1.5} className="ui-icon" />
@@ -163,7 +203,7 @@ const AuthPage = ({ onLogin }) => {
               />
             </div>
 
-            {!isLoginView && (
+            {isSignupView && (
               <div className="auth-field">
                 <label className="auth-label" htmlFor="signup-contact">
                   <LuPhone size={15} strokeWidth={1.5} className="ui-icon" />
@@ -184,49 +224,115 @@ const AuthPage = ({ onLogin }) => {
               </div>
             )}
 
-            <div className="auth-field">
-              <label className="auth-label" htmlFor={isLoginView ? 'login-password' : 'signup-password'}>
-                <LuLock size={15} strokeWidth={1.5} className="ui-icon" />
-                <span>Password</span>
-              </label>
-              <input
-                id={isLoginView ? 'login-password' : 'signup-password'}
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                value={password}
-                onChange={onChange}
-                autoComplete="new-password"
-                readOnly={!fieldsUnlocked}
-                onFocus={unlockField}
-                onMouseDown={unlockField}
-                required
-                className="auth-input"
-              />
-              <div className="auth-checkbox-row">
-                <input
-                  type="checkbox"
-                  id="showPassword"
-                  checked={showPassword}
-                  onChange={() => setShowPassword((prev) => !prev)}
-                />
-                <label htmlFor="showPassword" className="auth-checkbox-label">
-                  Show password
+            {authMode === 'reset' && (
+              <div className="auth-field">
+                <label className="auth-label" htmlFor="reset-code">
+                  <LuLock size={15} strokeWidth={1.5} className="ui-icon" />
+                  <span>Reset code</span>
                 </label>
+                <input
+                  id="reset-code"
+                  type="text"
+                  value={resetToken}
+                  onChange={(e) => setResetToken(e.target.value)}
+                  required
+                  className="auth-input font-mono"
+                  placeholder="Enter 8-character reset code"
+                />
+                {issuedDemoToken && (
+                  <span style={{ fontSize: '12px', color: 'var(--accent)', marginTop: 4 }}>
+                    Local/demo reset code: <strong className="font-mono">{issuedDemoToken}</strong>
+                  </span>
+                )}
               </div>
-            </div>
+            )}
+
+            {authMode !== 'forgot' && (
+              <div className="auth-field">
+                <label className="auth-label" htmlFor={isLoginView ? 'login-password' : 'signup-password'}>
+                  <LuLock size={15} strokeWidth={1.5} className="ui-icon" />
+                  <span>{authMode === 'reset' ? 'New password' : 'Password'}</span>
+                </label>
+                <input
+                  id={isLoginView ? 'login-password' : 'signup-password'}
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  value={password}
+                  onChange={onChange}
+                  autoComplete="new-password"
+                  readOnly={!fieldsUnlocked}
+                  onFocus={unlockField}
+                  onMouseDown={unlockField}
+                  required
+                  className="auth-input"
+                />
+                <div className="auth-checkbox-row" style={{ justifyContent: 'space-between', width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      id="showPassword"
+                      checked={showPassword}
+                      onChange={() => setShowPassword((prev) => !prev)}
+                    />
+                    <label htmlFor="showPassword" className="auth-checkbox-label">
+                      Show password
+                    </label>
+                  </div>
+                  {isLoginView && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('forgot')}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--accent)',
+                        fontSize: '12.5px',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {statusMessage && (
+              <p style={{ color: 'var(--status-available)', fontSize: '13px', margin: 0 }}>
+                {statusMessage}
+              </p>
+            )}
 
             {error && <p className="auth-error">{error}</p>}
 
             <button type="submit" disabled={loading} className="auth-btn">
-              {loading ? 'Processing...' : isLoginView ? 'Sign in' : 'Create account'}
+              {loading
+                ? 'Processing...'
+                : authMode === 'login'
+                ? 'Sign in'
+                : authMode === 'signup'
+                ? 'Create account'
+                : authMode === 'forgot'
+                ? 'Generate reset code'
+                : 'Reset password'}
             </button>
           </form>
 
           <div className="auth-switch">
-            {isLoginView ? 'Need an account?' : 'Already have an account?'}
-            <span onClick={handleToggleMode}>
-              {isLoginView ? 'Create account' : 'Sign in'}
-            </span>
+            {authMode === 'forgot' || authMode === 'reset' ? (
+              <>
+                Remembered your password?
+                <span onClick={() => switchMode('login')}>Back to sign in</span>
+              </>
+            ) : (
+              <>
+                {isLoginView ? 'Need an account?' : 'Already have an account?'}
+                <span onClick={handleToggleMode}>
+                  {isLoginView ? 'Create account' : 'Sign in'}
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

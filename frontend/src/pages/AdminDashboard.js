@@ -12,9 +12,11 @@ import {
   LuTriangleAlert,
   LuArrowRight,
   LuRefreshCw,
+  LuDownload,
 } from 'react-icons/lu';
 import CreateSlotModal from '../components/CreateSlotModal';
 import AdminAnalytics from '../components/AdminAnalytics';
+import { downloadCsv } from '../utils/csvExport';
 import {
   createSlot,
   getAdminDashboardAnalytics,
@@ -143,15 +145,59 @@ const AdminDashboard = () => {
             Live revenue analytics, bay occupancy, driver feedback, and management tools
           </p>
         </div>
-        <button
-          type="button"
-          className="admin-btn update"
-          onClick={loadAnalytics}
-          disabled={analyticsLoading}
-        >
-          <LuRefreshCw size={14} strokeWidth={1.75} />
-          <span>{analyticsLoading ? 'Refreshing...' : 'Refresh metrics'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="admin-btn update"
+            disabled={analyticsLoading}
+            onClick={() => {
+              const totalRev =
+                dashboardData.paymentStats?.totalRevenue ??
+                dashboardData.invoices.reduce((sum, i) => sum + (i.totalAmount || 0), 0);
+              const availableBays = dashboardData.slots.filter((s) => s.status === 'Available').length;
+              const reservedBays = dashboardData.slots.filter((s) => s.status === 'Reserved').length;
+              const occupiedBays = dashboardData.slots.filter((s) => s.status === 'Occupied').length;
+              const avgRating =
+                dashboardData.feedback.length > 0
+                  ? (
+                      dashboardData.feedback.reduce((sum, f) => sum + (f.rating || 0), 0) /
+                      dashboardData.feedback.length
+                    ).toFixed(2)
+                  : 'N/A';
+
+              downloadCsv(
+                `getparked-analytics-summary-${new Date().toISOString().slice(0, 10)}.csv`,
+                ['Metric', 'Value'],
+                [
+                  ['Total Bays', dashboardData.slots.length],
+                  ['Available Bays', availableBays],
+                  ['Reserved Bays', reservedBays],
+                  ['Occupied Bays', occupiedBays],
+                  ['Registered Users', dashboardData.users.length],
+                  ['Registered Vehicles', dashboardData.vehicles.length],
+                  ['Total Reservations', dashboardData.reservations.length],
+                  ['Total Invoices', dashboardData.invoices.length],
+                  ['Total Revenue (Taka)', totalRev],
+                  ['Today Revenue (Taka)', dashboardData.paymentStats?.todayRevenue ?? 0],
+                  ['Average Rating', avgRating],
+                  ['Total Feedback Entries', dashboardData.feedback.length],
+                ]
+              );
+            }}
+          >
+            <LuDownload size={14} strokeWidth={1.75} />
+            <span>Export summary CSV</span>
+          </button>
+          <button
+            type="button"
+            className="admin-btn update"
+            onClick={loadAnalytics}
+            disabled={analyticsLoading}
+          >
+            <LuRefreshCw size={14} strokeWidth={1.75} />
+            <span>{analyticsLoading ? 'Refreshing...' : 'Refresh metrics'}</span>
+          </button>
+        </div>
       </div>
 
       {error && (
