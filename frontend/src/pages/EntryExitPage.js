@@ -109,9 +109,15 @@ const EntryExitPage = () => {
     }
   };
 
-  const occupiedSlotsByUser = slots.filter(
-    (slot) => slot.status === 'Occupied' && slot.reservedBy === user?.id
+  const occupiedSlots = slots.filter((slot) => slot.status === 'Occupied');
+  const occupiedSlotsByUser = occupiedSlots.filter(
+    (slot) => slot.reservedBy === user?.id
   );
+  const otherOccupiedSlots = occupiedSlots.filter(
+    (slot) => slot.reservedBy !== user?.id
+  );
+  const isAdmin = user?.role === 'admin';
+  const manageableSessions = isAdmin ? occupiedSlots : occupiedSlotsByUser;
 
   if (loading) {
     return (
@@ -170,27 +176,31 @@ const EntryExitPage = () => {
         <div className="section-header">
           <h2 className="section-title">
             <span className="bay-dot occupied" />
-            Active sessions
+            {isAdmin ? 'All occupied bays' : 'Active sessions'}
           </h2>
-          <span className="section-count">{occupiedSlotsByUser.length} active</span>
+          <span className="section-count">{manageableSessions.length} active</span>
         </div>
 
-        {occupiedSlotsByUser.length === 0 ? (
+        {manageableSessions.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">
               <LuCar size={20} strokeWidth={1.5} />
             </div>
             <h3 className="empty-state-title">No active sessions</h3>
             <p className="empty-state-description">
-              You do not have a vehicle checked into a bay right now.
+              {isAdmin
+                ? 'There are no occupied parking bays right now.'
+                : 'You do not have a vehicle checked into a bay right now.'}
             </p>
-            <p className="empty-state-hint">
-              Reserve a bay on Parking bays and check in when you arrive.
-            </p>
+            {!isAdmin && (
+              <p className="empty-state-hint">
+                Reserve a bay on Parking bays and check in when you arrive.
+              </p>
+            )}
           </div>
         ) : (
           <div className="horizontal-slot-grid">
-            {occupiedSlotsByUser.map((slot) => (
+            {manageableSessions.map((slot) => (
               <div key={slot.id} className="horizontal-slot-card">
                 <div className="horizontal-slot-header">
                   <div className="slot-location-horizontal">
@@ -274,6 +284,54 @@ const EntryExitPage = () => {
           </div>
         )}
       </div>
+
+      {!isAdmin && otherOccupiedSlots.length > 0 && (
+        <div className="slots-section">
+          <div className="section-header">
+            <h2 className="section-title">
+              <span className="bay-dot occupied" />
+              Other occupied bays
+            </h2>
+            <span className="section-count">{otherOccupiedSlots.length} occupied</span>
+          </div>
+
+          <div className="horizontal-slot-grid">
+            {otherOccupiedSlots.map((slot) => (
+              <div key={slot.id} className="horizontal-slot-card">
+                <div className="horizontal-slot-header">
+                  <div className="slot-location-horizontal">
+                    <BayPlate code={slot.location} status={slot.status} />
+                    <span className="slot-status-text occupied">Occupied</span>
+                  </div>
+                  <span className="slot-pill occupied">In use</span>
+                </div>
+
+                <div className="horizontal-slot-content">
+                  <div className="horizontal-detail-grid">
+                    <div className="horizontal-detail-item">
+                      <span className="detail-label">Bay type</span>
+                      <span className="detail-value">{formatVehicleType(slot.type)}</span>
+                    </div>
+                    {slot.bookingEnd && (
+                      <div className="horizontal-detail-item">
+                        <span className="detail-label">Reserved until</span>
+                        <span className="detail-value">
+                          {new Date(slot.bookingEnd).toLocaleString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {selectedOccupiedSlot && (
         <CheckOutModal

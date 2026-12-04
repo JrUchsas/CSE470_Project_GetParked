@@ -109,6 +109,20 @@ const finalizeCheckOutSession = async (parkingSession) => {
     },
   });
 
+  // Close any stale un-checked-out duplicate sessions for this bay cleanly
+  await prisma.parkingSession.updateMany({
+    where: {
+      slotId: parkingSession.slotId,
+      id: { not: parkingSession.id },
+      OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
+    },
+    data: {
+      checkOutTime,
+      duration: 0,
+      fee: 0,
+    },
+  });
+
   return {
     ...updatedParkingSession,
     reservationHistory,
