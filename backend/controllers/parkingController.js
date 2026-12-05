@@ -1,5 +1,5 @@
 const prisma = require('../prisma/client');
-const { calculateParkingCharges } = require('../utils/pricing');
+const { calculateParkingCharges, getActivePricingConfig } = require('../utils/pricing');
 const { releaseOrPromoteSlot } = require('../utils/slotLifecycle');
 
 // Helper function to check if current time is within reservation window
@@ -19,6 +19,7 @@ const isTimeWithinReservation = (currentTime, bookingStart, bookingEnd) => {
 // Shared helper to finalize a parking session check-out
 const finalizeCheckOutSession = async (parkingSession) => {
   const checkOutTime = new Date();
+  const pricingConfig = await getActivePricingConfig();
   const {
     durationMinutes,
     finalCalculatedFee,
@@ -28,7 +29,8 @@ const finalizeCheckOutSession = async (parkingSession) => {
     parkingSession.vehicle.type,
     parkingSession.checkInTime,
     checkOutTime,
-    parkingSession.slot.bookingEnd
+    parkingSession.slot.bookingEnd,
+    pricingConfig
   );
 
   const updatedParkingSession = await prisma.parkingSession.update({

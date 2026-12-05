@@ -1,5 +1,5 @@
 const prisma = require('../prisma/client');
-const { calculateInvoiceBreakdown } = require('../utils/pricing');
+const { calculateInvoiceBreakdown, getActivePricingConfig } = require('../utils/pricing');
 
 // Generate unique invoice number
 const generateInvoiceNumber = () => {
@@ -25,12 +25,13 @@ const createPaymentInvoice = async (reservationHistoryId, paymentMeta = {}) => {
       throw new Error('Reservation history not found');
     }
 
+    const pricingConfig = await getActivePricingConfig();
     const {
       hourlyRate,
       parkingFee,
       onlineReservationFee,
       totalAmount,
-    } = calculateInvoiceBreakdown(reservationHistory);
+    } = calculateInvoiceBreakdown(reservationHistory, pricingConfig);
     const durationMinutes = reservationHistory.duration || 0;
 
     // Create payment invoice

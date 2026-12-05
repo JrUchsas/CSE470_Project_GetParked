@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { LuTriangleAlert, LuCreditCard, LuReceipt } from 'react-icons/lu';
-import { getReservationHistoryById, updatePaymentStatus } from '../services/api';
+import { getReservationHistoryById, updatePaymentStatus, getPricingConfig } from '../services/api';
 import { BayPlate, formatVehicleType } from '../components/VehicleIcons';
 import SandboxPaymentFields, { validateSandboxPaymentClient } from '../components/SandboxPaymentFields';
 import '../styles/custom-styles.css';
@@ -17,6 +17,17 @@ const PaymentPage = () => {
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('Card');
   const [paymentDetails, setPaymentDetails] = useState({ provider: 'bKash' });
+  const [onlineReservationFee, setOnlineReservationFee] = useState(20);
+
+  useEffect(() => {
+    getPricingConfig()
+      .then((cfg) => {
+        if (cfg?.onlineReservationFee !== undefined) {
+          setOnlineReservationFee(cfg.onlineReservationFee);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -121,7 +132,6 @@ const PaymentPage = () => {
     );
   }
 
-  const onlineReservationFee = 20;
   const totalAmountDue = history.fee || 0;
   const parkingFeeDisplay = Math.max(0, totalAmountDue - onlineReservationFee - (history.penaltyFee || 0));
 

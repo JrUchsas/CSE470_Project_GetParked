@@ -1,4 +1,4 @@
-const { calculateParkingCharges } = require('../utils/pricing');
+const { calculateParkingCharges, getActivePricingConfig } = require('../utils/pricing');
 const { releaseOrPromoteSlot } = require('../utils/slotLifecycle');
 const prisma = require('../prisma/client');
 
@@ -76,6 +76,7 @@ const updateVehicle = async (req, res) => {
         if (session.slot && session.slot.type !== type) {
           // Type mismatch: close the session cleanly using the standard fee calculation
           const checkOutTime = new Date();
+          const pricingConfig = await getActivePricingConfig();
           const {
             durationMinutes,
             finalCalculatedFee,
@@ -85,7 +86,8 @@ const updateVehicle = async (req, res) => {
             existingVehicle.type,
             session.checkInTime,
             checkOutTime,
-            session.slot.bookingEnd
+            session.slot.bookingEnd,
+            pricingConfig
           );
 
           await prisma.parkingSession.update({

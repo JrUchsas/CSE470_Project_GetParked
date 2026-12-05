@@ -13,6 +13,7 @@ import {
   updatePaymentStatus,
   getPaymentInvoiceByReservationId,
   leaveFeedback,
+  getPricingConfig,
 } from '../services/api';
 import { downloadInvoice } from '../utils/invoiceDownload';
 import { BayPlate, formatVehicleType } from './VehicleIcons';
@@ -30,6 +31,17 @@ const PaymentModal = ({ reservation, user, onClose }) => {
   const [error, setError] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Card');
   const [paymentDetails, setPaymentDetails] = useState({ provider: 'bKash' });
+  const [onlineReservationFee, setOnlineReservationFee] = useState(ONLINE_RESERVATION_FEE);
+
+  useEffect(() => {
+    getPricingConfig()
+      .then((cfg) => {
+        if (cfg?.onlineReservationFee !== undefined) {
+          setOnlineReservationFee(cfg.onlineReservationFee);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [rating, setRating] = useState(0);
@@ -52,7 +64,7 @@ const PaymentModal = ({ reservation, user, onClose }) => {
 
   const totalAmountDue = reservation.fee || 0;
   const penaltyFee = reservation.penaltyFee || 0;
-  const parkingFeeDisplay = Math.max(0, totalAmountDue - ONLINE_RESERVATION_FEE - penaltyFee);
+  const parkingFeeDisplay = Math.max(0, totalAmountDue - onlineReservationFee - penaltyFee);
 
   const formatDateTime = (dateTime) => {
     if (!dateTime) return 'N/A';
@@ -90,7 +102,7 @@ const PaymentModal = ({ reservation, user, onClose }) => {
     checkOutTime: reservation.checkOutTime,
     duration: reservation.duration,
     parkingFee: parkingFeeDisplay,
-    onlineReservationFee: ONLINE_RESERVATION_FEE,
+    onlineReservationFee,
     penaltyFee,
     violationType: reservation.violationType,
     totalAmount: totalAmountDue,
@@ -262,7 +274,7 @@ const PaymentModal = ({ reservation, user, onClose }) => {
                 </div>
                 <div className="history-fee-row">
                   <span>Online reservation fee</span>
-                  <span>{ONLINE_RESERVATION_FEE} Taka</span>
+                  <span>{onlineReservationFee} Taka</span>
                 </div>
                 {penaltyFee > 0 && (
                   <div className="history-fee-row" style={{ color: 'var(--status-occupied)' }}>

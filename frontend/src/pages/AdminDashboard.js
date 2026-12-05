@@ -13,6 +13,8 @@ import {
   LuArrowRight,
   LuRefreshCw,
   LuDownload,
+  LuCircleDollarSign,
+  LuX,
 } from 'react-icons/lu';
 import CreateSlotModal from '../components/CreateSlotModal';
 import AdminAnalytics from '../components/AdminAnalytics';
@@ -27,6 +29,8 @@ import {
   getAllPaymentInvoices,
   getPaymentStatistics,
   getAllFeedback,
+  getPricingConfig,
+  updateAdminPricingConfig,
 } from '../services/api';
 import '../styles/custom-admin.css';
 
@@ -34,7 +38,19 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [pricingConfig, setPricingConfig] = useState({
+    carRate: 120,
+    suvRate: 120,
+    vanRate: 140,
+    minibusRate: 140,
+    bikeRate: 100,
+    onlineReservationFee: 20,
+    overstayPenaltyPerMin: 1,
+  });
+  const [pricingSaving, setPricingSaving] = useState(false);
+  const [pricingMessage, setPricingMessage] = useState('');
   const [dashboardData, setDashboardData] = useState({
     slots: [],
     users: [],
@@ -117,7 +133,27 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     loadAnalytics();
+    getPricingConfig()
+      .then((cfg) => {
+        if (cfg) setPricingConfig(cfg);
+      })
+      .catch(() => {});
   }, [loadAnalytics]);
+
+  const handleSavePricing = async (e) => {
+    e.preventDefault();
+    setPricingSaving(true);
+    setPricingMessage('');
+    try {
+      const updated = await updateAdminPricingConfig(pricingConfig);
+      setPricingConfig(updated);
+      setPricingMessage('Pricing rates updated.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update pricing rates.');
+    } finally {
+      setPricingSaving(false);
+    }
+  };
 
   const handleCreateSlot = async (slotData) => {
     setError('');
@@ -220,6 +256,7 @@ const AdminDashboard = () => {
         feedback={dashboardData.feedback}
         loading={analyticsLoading}
         onNavigate={navigate}
+        section="kpis"
       />
 
       <div className="admin-section-heading">
@@ -304,7 +341,138 @@ const AdminDashboard = () => {
           <h3 className="tile-title">Driver feedback</h3>
           <p className="tile-description">Review ratings and comments left after parking sessions.</p>
         </div>
+
+        <div
+          className="admin-dashboard-tile"
+          onClick={() => {
+            setPricingMessage('');
+            setIsPricingModalOpen(true);
+          }}
+        >
+          <div className="tile-header">
+            <span className="tile-icon emerald">
+              <LuCircleDollarSign size={18} strokeWidth={1.75} />
+            </span>
+            <LuArrowRight size={16} strokeWidth={1.5} className="tile-arrow" />
+          </div>
+          <h3 className="tile-title">Pricing configuration</h3>
+          <p className="tile-description">
+            Configure hourly parking rates, online booking fee, and overstay penalty.
+          </p>
+        </div>
       </div>
+
+      <div className="admin-section-heading" style={{ marginTop: 28 }}>
+        <h2>Statistics &amp; insights</h2>
+        <p>Revenue trends, bay utilization, ratings, fleet usage, and top parking bays</p>
+      </div>
+
+      <AdminAnalytics
+        slots={dashboardData.slots}
+        users={dashboardData.users}
+        vehicles={dashboardData.vehicles}
+        reservations={dashboardData.reservations}
+        invoices={dashboardData.invoices}
+        paymentStats={dashboardData.paymentStats}
+        feedback={dashboardData.feedback}
+        loading={analyticsLoading}
+        onNavigate={navigate}
+        section="charts"
+      />
+
+      {isPricingModalOpen && (
+        <div className="slot-modal-overlay" onClick={() => setIsPricingModalOpen(false)}>
+          <div
+            className="slot-modal-card"
+            style={{ maxWidth: 540 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setIsPricingModalOpen(false)}
+              className="slot-modal-close"
+              aria-label="Close modal"
+            >
+              <LuX size={16} strokeWidth={1.5} />
+            </button>
+
+            <div className="slot-modal-content">
+              <div className="slot-modal-header">
+                <div className="slot-modal-icon-wrapper">
+                  <LuCircleDollarSign size={16} strokeWidth={1.5} />
+                </div>
+                <h3 className="slot-modal-title">Pricing configuration</h3>
+                <p className="slot-modal-subtitle">
+                  Configure hourly parking rates, online booking fee, and overstay penalty
+                </p>
+              </div>
+
+              <form onSubmit={handleSavePricing} className="slot-modal-form">
+                <div
+                  className="grid gap-3"
+                  style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}
+                >
+                  {[
+                    { key: 'carRate', label: 'Car (Taka/hr)' },
+                    { key: 'suvRate', label: 'SUV (Taka/hr)' },
+                    { key: 'vanRate', label: 'Van (Taka/hr)' },
+                    { key: 'minibusRate', label: 'Minibus (Taka/hr)' },
+                    { key: 'bikeRate', label: 'Bike (Taka/hr)' },
+                    { key: 'onlineReservationFee', label: 'Reservation fee (Taka)' },
+                    { key: 'overstayPenaltyPerMin', label: 'Overstay (Taka/min)' },
+                  ].map((field) => (
+                    <div key={field.key} className="form-group">
+                      <label htmlFor={`pricing-${field.key}`} className="slot-modal-label">
+                        {field.label}
+                      </label>
+                      <input
+                        id={`pricing-${field.key}`}
+                        type="number"
+                        min="0"
+                        className="slot-modal-input font-mono"
+                        value={pricingConfig[field.key] ?? 0}
+                        onChange={(e) =>
+                          setPricingConfig((prev) => ({
+                            ...prev,
+                            [field.key]: parseInt(e.target.value, 10) || 0,
+                          }))
+                        }
+                        required
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {pricingMessage && (
+                  <div className="modal-notice success">
+                    <p style={{ margin: 0 }}>{pricingMessage}</p>
+                  </div>
+                )}
+
+                <div className="slot-modal-actions">
+                  <div className="action-buttons-group">
+                    <button
+                      type="submit"
+                      className="slot-modal-btn primary"
+                      disabled={pricingSaving}
+                    >
+                      {pricingSaving ? 'Saving...' : 'Save pricing'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsPricingModalOpen(false)}
+                      className="slot-modal-btn secondary"
+                      disabled={pricingSaving}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isCreateModalOpen && (
         <CreateSlotModal

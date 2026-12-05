@@ -1,4 +1,5 @@
 const prisma = require('../prisma/client');
+const { getActivePricingConfig, updatePricingConfig } = require('../utils/pricing');
 
 // @desc    Get aggregated dashboard statistics and analytics datasets
 // @route   GET /api/admin/analytics
@@ -122,6 +123,32 @@ const getAdminDashboardAnalytics = async (req, res) => {
   }
 };
 
+// @desc    Get active pricing configuration
+// @route   GET /api/admin/pricing (and GET /api/pricing)
+// @access  Public
+const getPricing = async (req, res) => {
+  try {
+    const config = await getActivePricingConfig();
+    res.json(config);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to load pricing configuration' });
+  }
+};
+
+// @desc    Update active pricing configuration
+// @route   PUT /api/admin/pricing
+// @access  Private/Admin
+const updatePricing = async (req, res) => {
+  try {
+    const updated = await updatePricingConfig(req.body || {});
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to update pricing configuration' });
+  }
+};
+
 module.exports = {
   getAdminDashboardAnalytics,
+  getPricing,
+  updatePricing,
 };

@@ -6,6 +6,7 @@ import { getSlots } from '../services/api';
 const CreateSlotModal = ({ onClose, onCreateSlot }) => {
   const [slotData, setSlotData] = useState({
     location: '',
+    address: '',
     vehicleType: 'car',
   });
   const [formError, setFormError] = useState('');
@@ -48,7 +49,7 @@ const CreateSlotModal = ({ onClose, onCreateSlot }) => {
 
     try {
       await onCreateSlot({ ...slotData });
-      setSlotData({ location: '', vehicleType: 'car' });
+      setSlotData({ location: '', address: '', vehicleType: 'car' });
       onClose();
     } catch (err) {
       setFormError(err.response?.data?.message || 'Failed to create bay.');
@@ -88,6 +89,22 @@ const CreateSlotModal = ({ onClose, onCreateSlot }) => {
                 className="slot-modal-input font-mono"
                 placeholder="A-01"
                 required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="address" className="slot-modal-label">
+                <LuMapPin size={15} strokeWidth={1.5} className="ui-icon" />
+                <span>Parking address / zone</span>
+              </label>
+              <input
+                type="text"
+                id="address"
+                name="address"
+                value={slotData.address}
+                onChange={handleChange}
+                className="slot-modal-input"
+                placeholder="e.g. Level 1, North Wing — Gulshan-2"
               />
             </div>
 

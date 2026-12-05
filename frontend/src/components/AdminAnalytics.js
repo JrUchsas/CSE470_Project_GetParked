@@ -66,6 +66,7 @@ const AdminAnalytics = ({
   feedback,
   loading,
   onNavigate,
+  section = 'all',
 }) => {
   const analytics = useMemo(() => {
     const availableCount = slots.filter((s) => s.status === 'Available').length;
@@ -221,6 +222,7 @@ const AdminAnalytics = ({
   }, [slots, vehicles, reservations, invoices, paymentStats, feedback]);
 
   if (loading) {
+    if (section === 'charts') return null;
     return (
       <div className="admin-analytics-loading">
         <div className="loading-spinner-modern" />
@@ -229,9 +231,12 @@ const AdminAnalytics = ({
     );
   }
 
+  const showKpis = section === 'all' || section === 'kpis';
+  const showCharts = section === 'all' || section === 'charts';
+
   return (
     <div className="admin-analytics-wrapper">
-      {/* KPI Overview */}
+      {showKpis && (
       <div className="admin-kpi-grid">
         <div className="admin-kpi-card" onClick={() => onNavigate('/admin/payment-history')}>
           <div className="admin-kpi-body">
@@ -291,7 +296,10 @@ const AdminAnalytics = ({
           </span>
         </div>
       </div>
+      )}
 
+      {showCharts && (
+      <>
       {/* 4 Recharts Visualizations */}
       <div className="admin-charts-grid">
         <div className="admin-analytics-card">
@@ -562,6 +570,8 @@ const AdminAnalytics = ({
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

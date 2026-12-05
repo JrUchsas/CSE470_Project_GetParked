@@ -6,7 +6,9 @@ import '../styles/custom-slotmodal.css';
 
 const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => {
   const [location, setLocation] = useState(slot.location || '');
+  const [address, setAddress] = useState(slot.address || '');
   const [type, setType] = useState(slot.type || 'car');
+  const [status, setStatus] = useState(slot.status || 'Available');
   const [bookingStart, setBookingStart] = useState(slot.bookingStart || '');
   const [bookingEnd, setBookingEnd] = useState(slot.bookingEnd || '');
 
@@ -15,13 +17,16 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
     onUpdate({
       ...slot,
       location,
+      address,
       type,
+      status,
       bookingStart: bookingStart || null,
       bookingEnd: bookingEnd || null,
     });
   };
 
   const isReserved = slot.status === 'Reserved';
+  const isOccupied = slot.status === 'Occupied';
 
   return (
     <div className="slot-modal-overlay" onClick={onClose}>
@@ -63,6 +68,39 @@ const EditSlotModal = ({ slot, onClose, onUpdate, onDelete, actionLoading }) => 
                 required
               />
             </div>
+
+            <div className="form-group">
+              <label htmlFor="address" className="slot-modal-label">
+                <LuMapPin size={15} strokeWidth={1.5} className="ui-icon" />
+                <span>Parking address / zone</span>
+              </label>
+              <input
+                type="text"
+                id="address"
+                className="slot-modal-input"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="e.g. Level 1, North Wing — Gulshan-2"
+              />
+            </div>
+
+            {!isOccupied && (
+              <div className="form-group">
+                <label htmlFor="slot-status" className="slot-modal-label">
+                  <span>Bay status</span>
+                </label>
+                <select
+                  id="slot-status"
+                  className="slot-modal-input"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                >
+                  <option value="Available">Available</option>
+                  {isReserved && <option value="Reserved">Reserved</option>}
+                  <option value="Maintenance">Maintenance (Closed)</option>
+                </select>
+              </div>
+            )}
 
             <div className="form-group">
               <label htmlFor="type" className="slot-modal-label">

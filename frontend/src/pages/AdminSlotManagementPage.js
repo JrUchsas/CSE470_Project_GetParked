@@ -30,7 +30,9 @@ const AdminSlotManagementPage = () => {
     try {
       await updateSlot(updatedSlot.id, {
         location: updatedSlot.location,
+        address: updatedSlot.address,
         type: updatedSlot.type,
+        status: updatedSlot.status,
         bookingStart: updatedSlot.bookingStart ? new Date(updatedSlot.bookingStart).toISOString() : null,
         bookingEnd: updatedSlot.bookingEnd ? new Date(updatedSlot.bookingEnd).toISOString() : null,
       });
@@ -112,6 +114,11 @@ const AdminSlotManagementPage = () => {
                 <tr key={slot.id}>
                   <td>
                     <BayPlate code={slot.location} status={slot.status} />
+                    {slot.address && (
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 4 }}>
+                        {slot.address}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <div className="flex items-center gap-2">

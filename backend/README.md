@@ -5,7 +5,7 @@ This is the backend for the GetParked application, a smart parking solution. Thi
 ## Features
 
 *   **User Authentication & Profile:** JWT authentication, password recovery (`forgot-password` / `reset-password`), and profile management (`/me`).
-*   **Protected API Endpoints:** Role- and owner-protected endpoints for users, vehicles, parking slots, scheduled bookings, reservations, sandbox payments, slot sharing, and waitlist alerts.
+*   **Protected API Endpoints:** Role- and owner-protected endpoints for users, vehicles, parking slots (addresses, maintenance, favorites, scheduled & recurring bookings), reservations, configurable pricing, sandbox payments, slot sharing, and waitlist alerts.
 *   **Database:** A robust database schema for storing all the application data.
 *   **Error Handling:** A centralized error handling mechanism for handling all the API errors.
 
@@ -65,10 +65,11 @@ The API endpoints are defined in the `routes` directory and mounted in `server.j
 *   **`authRoutes.js`**: `/api/auth` (`signup`, `login`, `forgot-password`, `reset-password`, `me`)
 *   **`userRoutes.js`**: `/api/users`
 *   **`vehicleRoutes.js`**: `/api/vehicles`
-*   **`slotRoutes.js`**: `/api/slots` (bays + scheduled future bookings)
+*   **`slotRoutes.js`**: `/api/slots` (bays, addresses, maintenance, favorites, scheduled & recurring bookings)
 *   **`parkingRoutes.js`**: `/api/parking`
 *   **`reservationHistoryRoutes.js`**: `/api/reservation-history`
 *   **`paymentInvoiceRoutes.js`**: `/api/payment-invoices`
+*   **`adminRoutes.js`**: `/api/admin` (`analytics`, `pricing`)
 *   **`feedbackRoutes.js`**: `/api/feedback`
 *   **`shareRoutes.js`**: `/api/share`
 *   **`waitlistRoutes.js`**: `/api/waitlist`

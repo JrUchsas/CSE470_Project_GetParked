@@ -6,12 +6,14 @@ import {
   LuClock,
   LuLogOut,
   LuTriangleAlert,
+  LuMapPin,
 } from 'react-icons/lu';
 import {
   getSlots,
   checkOutBySlot,
   getParkingSessionBySlot,
   getReservationHistoryByUser,
+  getPricingConfig,
 } from '../services/api';
 import CheckOutModal from '../components/CheckOutModal';
 import PaymentModal from '../components/PaymentModal';
@@ -26,6 +28,24 @@ const EntryExitPage = () => {
   const [checkoutPaymentHistory, setCheckoutPaymentHistory] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [pricingConfig, setPricingConfig] = useState({
+    carRate: 120,
+    suvRate: 120,
+    vanRate: 140,
+    minibusRate: 140,
+    bikeRate: 100,
+    onlineReservationFee: 20,
+    overstayPenaltyPerMin: 1,
+  });
+
+  useEffect(() => {
+    getPricingConfig()
+      .then((cfg) => {
+        if (cfg) setPricingConfig(cfg);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const loggedInUser = localStorage.getItem('user');
@@ -119,6 +139,65 @@ const EntryExitPage = () => {
   const isAdmin = user?.role === 'admin';
   const manageableSessions = isAdmin ? occupiedSlots : occupiedSlotsByUser;
 
+  useEffect(() => {
+    if (manageableSessions.length === 0) return undefined;
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [manageableSessions.length]);
+
+  const formatCountdown = (ms) => {
+    const absSeconds = Math.max(0, Math.floor(Math.abs(ms) / 1000));
+    const hours = Math.floor(absSeconds / 3600);
+    const mins = Math.floor((absSeconds % 3600) / 60);
+    const secs = absSeconds % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return hours > 0 ? `${hours}h ${pad(mins)}m ${pad(secs)}s` : `${mins}m ${pad(secs)}s`;
+  };
+
+  const getLiveSessionMetrics = (slot) => {
+    const activeSession = slot.parkingSessions?.[0];
+    const checkInMs = new Date(
+      activeSession?.checkInTime || slot.bookingStart || nowMs
+    ).getTime();
+    const elapsedMs = Math.max(0, nowMs - checkInMs);
+    const durationMinutes = Math.max(1, Math.ceil(elapsedMs / (1000 * 60)));
+
+    const vType = (slot.vehicle?.type || slot.type || '').trim().toLowerCase();
+    let hourlyRate = 0;
+    if (vType === 'car') hourlyRate = pricingConfig.carRate ?? 120;
+    else if (vType === 'suv') hourlyRate = pricingConfig.suvRate ?? 120;
+    else if (vType === 'van') hourlyRate = pricingConfig.vanRate ?? 140;
+    else if (vType === 'minibus') hourlyRate = pricingConfig.minibusRate ?? 140;
+    else if (vType === 'bike' || vType === 'motorcycle')
+      hourlyRate = pricingConfig.bikeRate ?? 100;
+
+    const parkingFee = Math.round((hourlyRate / 60) * durationMinutes);
+    const onlineFee = pricingConfig.onlineReservationFee ?? 20;
+    const penaltyPerMin = pricingConfig.overstayPenaltyPerMin ?? 1;
+
+    let remainingMs = null;
+    let overstayMinutes = 0;
+    let penaltyFee = 0;
+    if (slot.bookingEnd) {
+      const endMs = new Date(slot.bookingEnd).getTime();
+      remainingMs = endMs - nowMs;
+      if (remainingMs < 0) {
+        overstayMinutes = Math.ceil(Math.abs(remainingMs) / (1000 * 60));
+        penaltyFee = Math.round(overstayMinutes * penaltyPerMin);
+      }
+    }
+
+    return {
+      elapsedMs,
+      remainingMs,
+      overstayMinutes,
+      penaltyFee,
+      estimatedTotal: parkingFee + onlineFee + penaltyFee,
+    };
+  };
+
   if (loading) {
     return (
       <div className="modern-homepage-container">
@@ -200,7 +279,15 @@ const EntryExitPage = () => {
           </div>
         ) : (
           <div className="horizontal-slot-grid">
-            {manageableSessions.map((slot) => (
+            {manageableSessions.map((slot) => {
+              const metrics = getLiveSessionMetrics(slot);
+              const isOverstay = metrics.remainingMs !== null && metrics.remainingMs < 0;
+              const isWarning =
+                metrics.remainingMs !== null &&
+                metrics.remainingMs >= 0 &&
+                metrics.remainingMs <= 15 * 60 * 1000;
+
+              return (
               <div key={slot.id} className="horizontal-slot-card">
                 <div className="horizontal-slot-header">
                   <div className="slot-location-horizontal">
@@ -215,6 +302,72 @@ const EntryExitPage = () => {
                     <span>Check out</span>
                   </button>
                 </div>
+
+                <div
+                  className="flex items-center justify-between gap-3"
+                  style={{
+                    padding: '10px 14px',
+                    marginBottom: 12,
+                    borderRadius: 'var(--radius-md)',
+                    border: `1px solid ${
+                      isOverstay
+                        ? 'var(--status-occupied-border)'
+                        : isWarning
+                        ? 'var(--status-reserved-border)'
+                        : 'var(--border-hairline)'
+                    }`,
+                    backgroundColor: isOverstay
+                      ? 'var(--status-occupied-bg)'
+                      : isWarning
+                      ? 'var(--status-reserved-bg)'
+                      : 'var(--bg-page)',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      Elapsed: <strong className="font-mono tabular-nums" style={{ color: 'var(--text-primary)' }}>{formatCountdown(metrics.elapsedMs)}</strong>
+                    </div>
+                    {metrics.remainingMs !== null && (
+                      <div
+                        className="font-mono tabular-nums"
+                        style={{
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          color: isOverstay
+                            ? 'var(--status-occupied)'
+                            : isWarning
+                            ? 'var(--status-reserved)'
+                            : 'var(--status-available)',
+                          marginTop: 2,
+                        }}
+                      >
+                        {isOverstay
+                          ? `Overstay +${formatCountdown(metrics.remainingMs)} (+${metrics.penaltyFee} Taka)`
+                          : `Remaining: ${formatCountdown(metrics.remainingMs)}`}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Live est. fee</div>
+                    <div
+                      className="font-mono tabular-nums"
+                      style={{ fontSize: '15px', fontWeight: 700, color: 'var(--accent)' }}
+                    >
+                      {metrics.estimatedTotal} Taka
+                    </div>
+                  </div>
+                </div>
+
+                {slot.address && (
+                  <div
+                    className="flex items-center gap-1"
+                    style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: 10 }}
+                  >
+                    <LuMapPin size={13} strokeWidth={1.5} />
+                    <span>{slot.address}</span>
+                  </div>
+                )}
 
                 <div className="horizontal-slot-content">
                   {slot.vehicle && (
@@ -280,7 +433,8 @@ const EntryExitPage = () => {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

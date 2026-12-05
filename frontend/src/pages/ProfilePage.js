@@ -29,6 +29,7 @@ const ProfilePage = ({ user, onUserUpdate }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const [cancellingBookingId, setCancellingBookingId] = useState(null);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [passwordFieldsUnlocked, setPasswordFieldsUnlocked] = useState(false);
@@ -97,7 +98,9 @@ const ProfilePage = ({ user, onUserUpdate }) => {
   };
 
   const handleCancelBooking = async (bookingId) => {
+    if (cancellingBookingId === bookingId) return;
     if (!window.confirm('Cancel this scheduled future booking?')) return;
+    setCancellingBookingId(bookingId);
     try {
       await cancelScheduledBooking(bookingId);
       setBookings((prev) => prev.filter((b) => b.id !== bookingId));
@@ -114,6 +117,8 @@ const ProfilePage = ({ user, onUserUpdate }) => {
       );
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to cancel scheduled booking.');
+    } finally {
+      setCancellingBookingId(null);
     }
   };
 
@@ -350,7 +355,7 @@ const ProfilePage = ({ user, onUserUpdate }) => {
                   }}
                 >
                   <div className="flex items-center justify-between gap-2" style={{ marginBottom: 6 }}>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2" style={{ flexWrap: 'wrap' }}>
                       <BayPlate code={b.slot?.location || 'Bay'} status={b.slot?.status} />
                       <span
                         className={`slot-pill ${
@@ -359,15 +364,28 @@ const ProfilePage = ({ user, onUserUpdate }) => {
                       >
                         {b.status === 'ACTIVE' ? 'Active' : 'Scheduled'}
                       </span>
+                      {b.recurrenceGroupId && (
+                        <span
+                          className="slot-pill"
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-ink)',
+                            border: '1px solid #bfdbfe',
+                          }}
+                        >
+                          Recurring
+                        </span>
+                      )}
                     </div>
                     {b.status === 'SCHEDULED' && (
                       <button
                         type="button"
                         onClick={() => handleCancelBooking(b.id)}
+                        disabled={cancellingBookingId === b.id}
                         className="admin-btn delete"
                       >
                         <LuTrash2 size={13} strokeWidth={1.5} />
-                        <span>Cancel</span>
+                        <span>{cancellingBookingId === b.id ? 'Cancelling...' : 'Cancel'}</span>
                       </button>
                     )}
                   </div>

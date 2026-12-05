@@ -10,6 +10,9 @@ import {
   LuSquareParking,
   LuBell,
   LuTrash2,
+  LuStar,
+  LuMapPin,
+  LuWrench,
 } from 'react-icons/lu';
 import {
   getSlots,
@@ -21,6 +24,8 @@ import {
   createWaitlistAlert,
   getMyWaitlistAlerts,
   deleteWaitlistAlert,
+  getMyFavoriteSlotIds,
+  toggleFavoriteSlot,
 } from '../services/api';
 import SlotModal from '../components/SlotModal';
 import ShareRequestModal from '../components/ShareRequestModal';
@@ -50,6 +55,7 @@ const HomePage = ({ user }) => {
   const [waitlistAlerts, setWaitlistAlerts] = useState([]);
   const [alertVehicleType, setAlertVehicleType] = useState('car');
   const [alertSubmitting, setAlertSubmitting] = useState(false);
+  const [favoriteSlotIds, setFavoriteSlotIds] = useState([]);
   const dismissedShareIdsRef = useRef(new Set());
 
   useEffect(() => {
@@ -216,12 +222,42 @@ const HomePage = ({ user }) => {
     navigate('/', { replace: true });
   }, [location.search, loading, slots, navigate]);
 
+  const fetchFavorites = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const ids = await getMyFavoriteSlotIds();
+      setFavoriteSlotIds(Array.isArray(ids) ? ids : []);
+    } catch (err) {
+      // Non-blocking
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchFavorites();
+  }, [fetchFavorites]);
+
+  const handleToggleFavorite = async (slotId, e) => {
+    if (e) e.stopPropagation();
+    try {
+      const res = await toggleFavoriteSlot(slotId);
+      setFavoriteSlotIds((prev) =>
+        res.favorited
+          ? Array.from(new Set([...prev, slotId]))
+          : prev.filter((id) => id !== slotId)
+      );
+    } catch (err) {
+      // Non-blocking
+    }
+  };
+
   const activeSelectedSlot = selectedSlot
     ? slots.find((s) => s.id === selectedSlot.id) || selectedSlot
     : null;
 
   const availableSlots = slots.filter((slot) => slot.status === 'Available');
   const reservedSlots = slots.filter((slot) => slot.status === 'Reserved');
+  const maintenanceSlots = slots.filter((slot) => slot.status === 'Maintenance');
+  const favoriteSlots = slots.filter((slot) => favoriteSlotIds.includes(slot.id));
 
   const handleReserve = async (slot, bookingStart, bookingEnd, selectedVehicleId) => {
     if (!user) return;
@@ -403,6 +439,83 @@ const HomePage = ({ user }) => {
         </div>
       )}
 
+      {!loading && favoriteSlots.length > 0 && (
+        <div id="favorite-slots" className="slots-section">
+          <div className="section-header">
+            <h2 className="section-title">
+              <LuStar size={16} strokeWidth={1.75} fill="#f59e0b" color="#f59e0b" />
+              <span>Favorite bays</span>
+            </h2>
+            <span className="section-count">{favoriteSlots.length} pinned</span>
+          </div>
+          <div className="modern-slot-grid">
+            {favoriteSlots.map((slot) => (
+              <div
+                key={`fav-${slot.id}`}
+                className={`modern-slot-card ${
+                  slot.status === 'Available'
+                    ? 'available-card'
+                    : slot.status === 'Reserved'
+                    ? 'reserved-card'
+                    : ''
+                }`}
+                onClick={() => setSelectedSlot(slot)}
+              >
+                <div className="slot-card-header">
+                  <BayPlate code={slot.location} status={slot.status} />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleFavorite(slot.id, e)}
+                      aria-label="Toggle favorite bay"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 2,
+                        display: 'inline-flex',
+                      }}
+                    >
+                      <LuStar size={15} strokeWidth={1.75} fill="#f59e0b" color="#f59e0b" />
+                    </button>
+                    <span className={`slot-pill ${slot.status?.toLowerCase()}`}>
+                      {slot.status}
+                    </span>
+                  </div>
+                </div>
+                <div className="slot-card-body">
+                  <div className="slot-type-chip">
+                    <span className="type-icon">
+                      {getVehicleIcon(slot.type || 'car')}
+                    </span>
+                    <span>{formatVehicleType(slot.type || 'car')}</span>
+                  </div>
+                  {slot.address && (
+                    <div
+                      className="flex items-center gap-1"
+                      style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 6 }}
+                    >
+                      <LuMapPin size={12} strokeWidth={1.5} />
+                      <span>{slot.address}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="slot-card-footer">
+                  <span>
+                    {slot.status === 'Available'
+                      ? 'Reserve bay'
+                      : slot.status === 'Maintenance'
+                      ? 'Closed for maintenance'
+                      : 'View details'}
+                  </span>
+                  <LuArrowRight size={15} strokeWidth={1.5} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {!loading && availableSlots.length > 0 && (
         <div id="available-slots" className="slots-section">
           <div className="section-header">
@@ -421,7 +534,29 @@ const HomePage = ({ user }) => {
               >
                 <div className="slot-card-header">
                   <BayPlate code={slot.location} status={slot.status} />
-                  <span className="slot-pill available">Available</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleFavorite(slot.id, e)}
+                      aria-label="Toggle favorite bay"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 2,
+                        display: 'inline-flex',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <LuStar
+                        size={15}
+                        strokeWidth={1.75}
+                        fill={favoriteSlotIds.includes(slot.id) ? '#f59e0b' : 'none'}
+                        color={favoriteSlotIds.includes(slot.id) ? '#f59e0b' : 'currentColor'}
+                      />
+                    </button>
+                    <span className="slot-pill available">Available</span>
+                  </div>
                 </div>
                 <div className="slot-card-body">
                   <div className="slot-type-chip">
@@ -430,6 +565,15 @@ const HomePage = ({ user }) => {
                     </span>
                     <span>{formatVehicleType(slot.type || 'car')}</span>
                   </div>
+                  {slot.address && (
+                    <div
+                      className="flex items-center gap-1"
+                      style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 6 }}
+                    >
+                      <LuMapPin size={12} strokeWidth={1.5} />
+                      <span>{slot.address}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="slot-card-footer">
                   <span>Reserve bay</span>
@@ -594,7 +738,29 @@ const HomePage = ({ user }) => {
               >
                 <div className="slot-card-header">
                   <BayPlate code={slot.location} status={slot.status} />
-                  <span className="slot-pill reserved">Reserved</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => handleToggleFavorite(slot.id, e)}
+                      aria-label="Toggle favorite bay"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        padding: 2,
+                        display: 'inline-flex',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <LuStar
+                        size={15}
+                        strokeWidth={1.75}
+                        fill={favoriteSlotIds.includes(slot.id) ? '#f59e0b' : 'none'}
+                        color={favoriteSlotIds.includes(slot.id) ? '#f59e0b' : 'currentColor'}
+                      />
+                    </button>
+                    <span className="slot-pill reserved">Reserved</span>
+                  </div>
                 </div>
                 <div className="slot-card-body">
                   <div className="slot-type-chip">
@@ -603,6 +769,15 @@ const HomePage = ({ user }) => {
                     </span>
                     <span>{formatVehicleType(slot.type || 'car')}</span>
                   </div>
+                  {slot.address && (
+                    <div
+                      className="flex items-center gap-1"
+                      style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 6 }}
+                    >
+                      <LuMapPin size={12} strokeWidth={1.5} />
+                      <span>{slot.address}</span>
+                    </div>
+                  )}
                   <div className="reservation-details">
                     <div className="reserved-by">
                       <LuUser size={14} strokeWidth={1.5} className="ui-icon" />
@@ -626,12 +801,61 @@ const HomePage = ({ user }) => {
         </div>
       )}
 
+      {!loading && maintenanceSlots.length > 0 && (
+        <div id="maintenance-slots" className="slots-section">
+          <div className="section-header">
+            <h2 className="section-title">
+              <LuWrench size={16} strokeWidth={1.6} />
+              <span>Maintenance bays</span>
+            </h2>
+            <span className="section-count">{maintenanceSlots.length} bays</span>
+          </div>
+          <div className="modern-slot-grid">
+            {maintenanceSlots.map((slot) => (
+              <div
+                key={slot.id}
+                className="modern-slot-card"
+                style={{ opacity: 0.78 }}
+                onClick={() => setSelectedSlot(slot)}
+              >
+                <div className="slot-card-header">
+                  <BayPlate code={slot.location} status={slot.status} />
+                  <span className="slot-pill reserved">Maintenance</span>
+                </div>
+                <div className="slot-card-body">
+                  <div className="slot-type-chip">
+                    <span className="type-icon">
+                      {getVehicleIcon(slot.type || 'car')}
+                    </span>
+                    <span>{formatVehicleType(slot.type || 'car')}</span>
+                  </div>
+                  {slot.address && (
+                    <div
+                      className="flex items-center gap-1"
+                      style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 6 }}
+                    >
+                      <LuMapPin size={12} strokeWidth={1.5} />
+                      <span>{slot.address}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="slot-card-footer">
+                  <span>Temporarily unavailable</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {activeSelectedSlot && (
         <div className="modern-modal-overlay">
           <SlotModal
             slot={activeSelectedSlot}
             user={user}
             userVehicles={userVehicles}
+            isFavorite={favoriteSlotIds.includes(activeSelectedSlot.id)}
+            onToggleFavorite={handleToggleFavorite}
             onClose={() => setSelectedSlot(null)}
             onReserve={handleReserve}
             onCancel={handleCancel}
@@ -652,6 +876,14 @@ const HomePage = ({ user }) => {
               fetchSlots(false);
               setShareStatusNotice(
                 `Future booking scheduled for bay ${scheduledSlot.location}. It will activate automatically once the current reservation ends.`
+              );
+            }}
+            onRecurringScheduled={(scheduledSlot, res) => {
+              fetchSlots(false);
+              setShareStatusNotice(
+                `Scheduled ${res.createdCount} recurring booking${res.createdCount > 1 ? 's' : ''} for bay ${scheduledSlot.location}.${
+                  res.skippedDates?.length ? ` (${res.skippedDates.length} conflicting date(s) skipped)` : ''
+                }`
               );
             }}
           />

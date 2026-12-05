@@ -1,8 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { LuClock, LuShare2, LuX, LuCalendarPlus } from 'react-icons/lu';
+import {
+  LuClock,
+  LuShare2,
+  LuX,
+  LuCalendarPlus,
+  LuStar,
+  LuMapPin,
+  LuRepeat,
+} from 'react-icons/lu';
 import {
   getRelevantPendingShareRequest,
   createScheduledBooking,
+  createRecurringBookings,
 } from '../services/api';
 import ErrorModal from './ErrorModal';
 import ShareRequestNotificationModal from './ShareRequestNotificationModal';
@@ -22,7 +31,11 @@ const SlotModal = ({
   onShareRequestClick,
   onShareRequestResolved,
   onBookingScheduled,
+  onRecurringScheduled,
+  isFavorite = false,
+  onToggleFavorite,
 }) => {
+  const isMaintenance = slot.status === 'Maintenance';
   const isReserved = slot.status === 'Reserved';
   const isReservedByUser = user && slot.user && slot.user.id === user.id;
   const isAdmin = user && user.role === 'admin';
@@ -33,6 +46,13 @@ const SlotModal = ({
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [showScheduleLater, setShowScheduleLater] = useState(false);
   const [schedulingLater, setSchedulingLater] = useState(false);
+  const [bookingMode, setBookingMode] = useState('single'); // 'single' | 'recurring'
+  const [recStartDate, setRecStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [recStartTime, setRecStartTime] = useState('09:00');
+  const [recEndTime, setRecEndTime] = useState('17:00');
+  const [recDays, setRecDays] = useState([1, 2, 3, 4, 5]);
+  const [recWeeks, setRecWeeks] = useState(2);
+  const [recSubmitting, setRecSubmitting] = useState(false);
   const minStartDateTime = useMemo(() => new Date().toISOString(), []);
 
   useEffect(() => {
@@ -70,7 +90,7 @@ const SlotModal = ({
       return;
     }
 
-    if (selectedVehicle.type !== slot.type) {
+    if (selectedVehicle.type?.toLowerCase() !== slot.type?.toLowerCase()) {
       setError(
         `This bay is reserved for a ${formatVehicleType(slot.type)}. Select a matching ${formatVehicleType(slot.type)} vehicle.`
       );
@@ -132,6 +152,53 @@ const SlotModal = ({
     }
   };
 
+  const handleRecurringSubmit = async () => {
+    const selectedVehicle = userVehicles.find((v) => v.id === selectedVehicleId);
+    if (!selectedVehicle) {
+      setError('Please select a vehicle.');
+      return;
+    }
+    if (
+      slot.type &&
+      selectedVehicle.type &&
+      selectedVehicle.type.toLowerCase() !== slot.type.toLowerCase()
+    ) {
+      setError(
+        `This bay is reserved for a ${formatVehicleType(slot.type)}. Select a matching vehicle.`
+      );
+      return;
+    }
+    if (recDays.length === 0) {
+      setError('Please select at least one weekday.');
+      return;
+    }
+
+    setRecSubmitting(true);
+    setError('');
+    try {
+      const result = await createRecurringBookings(slot.id, {
+        vehicleId: selectedVehicleId,
+        startDate: recStartDate,
+        startTime: recStartTime,
+        endTime: recEndTime,
+        daysOfWeek: recDays,
+        weeks: recWeeks,
+      });
+      onRecurringScheduled?.(slot, result);
+      onClose();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to schedule recurring bookings.');
+    } finally {
+      setRecSubmitting(false);
+    }
+  };
+
+  const toggleWeekday = (dayIdx) => {
+    setRecDays((prev) =>
+      prev.includes(dayIdx) ? prev.filter((d) => d !== dayIdx) : [...prev, dayIdx]
+    );
+  };
+
   const upcomingBookings = (slot.bookings || []).filter((b) => b.status === 'SCHEDULED');
 
   const selectedVehicle = userVehicles.find((v) => v.id === selectedVehicleId);
@@ -151,20 +218,89 @@ const SlotModal = ({
           <div className="slot-modal-header">
             <div className="slot-location-container">
               <BayPlate code={slot.location} status={slot.status} />
-              <span className={`slot-status-badge ${isReserved ? 'reserved' : 'available'}`}>
-                {isReserved ? 'Reserved' : 'Available'}
+              <span
+                className={`slot-status-badge ${
+                  isMaintenance ? 'reserved' : isReserved ? 'reserved' : 'available'
+                }`}
+              >
+                {slot.status}
               </span>
+              {user && onToggleFavorite && (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(slot.id)}
+                  className="admin-btn update"
+                  style={{ padding: '4px 9px', height: 28 }}
+                  aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+                >
+                  <LuStar
+                    size={13}
+                    strokeWidth={1.75}
+                    fill={isFavorite ? '#f59e0b' : 'none'}
+                    color={isFavorite ? '#f59e0b' : 'currentColor'}
+                  />
+                  <span>{isFavorite ? 'Favorited' : 'Favorite'}</span>
+                </button>
+              )}
             </div>
             <h3 className="slot-modal-title">
               {formatVehicleType(slot.type)} bay
             </h3>
+            {slot.address && (
+              <div
+                className="flex items-center gap-1"
+                style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}
+              >
+                <LuMapPin size={13} strokeWidth={1.5} />
+                <span>{slot.address}</span>
+              </div>
+            )}
             <p className="slot-modal-subtitle">
-              {isReserved ? 'Active reservation details' : 'Select a vehicle and time window'}
+              {isMaintenance
+                ? 'Temporarily closed for maintenance'
+                : isReserved
+                ? 'Active reservation details'
+                : 'Select a vehicle and single or recurring time window'}
             </p>
           </div>
 
-          {!isReserved && (
+          {isMaintenance && (
+            <div
+              className="modal-notice"
+              style={{
+                backgroundColor: 'var(--status-reserved-bg)',
+                border: '1px solid var(--status-reserved-border)',
+                color: 'var(--status-reserved)',
+              }}
+            >
+              <p style={{ margin: 0 }}>
+                This bay is currently under maintenance and cannot be reserved or scheduled.
+              </p>
+            </div>
+          )}
+
+          {!isReserved && !isMaintenance && (
             <div className="slot-modal-form">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBookingMode('single')}
+                  className={`slot-modal-btn ${bookingMode === 'single' ? 'primary' : 'secondary'}`}
+                  style={{ minHeight: 34, height: 34, fontSize: '12.5px' }}
+                >
+                  Single booking
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingMode('recurring')}
+                  className={`slot-modal-btn ${bookingMode === 'recurring' ? 'primary' : 'secondary'}`}
+                  style={{ minHeight: 34, height: 34, fontSize: '12.5px' }}
+                >
+                  <LuRepeat size={13} strokeWidth={1.6} />
+                  <span>Recurring schedule</span>
+                </button>
+              </div>
+
               <div className="form-group">
                 <label className="slot-modal-label">
                   {getVehicleIcon(selectedVehicle?.type || slot.type || 'car')}
@@ -188,27 +324,112 @@ const SlotModal = ({
                 </select>
               </div>
 
-              <div className="form-group">
-                <DateTimePicker
-                  value={bookingStart}
-                  onChange={setBookingStart}
-                  label="Start time"
-                  icon={<LuClock size={16} strokeWidth={1.5} />}
-                  minDateTime={minStartDateTime}
-                  placeholder="Select start date and time"
-                />
-              </div>
+              {bookingMode === 'single' ? (
+                <>
+                  <div className="form-group">
+                    <DateTimePicker
+                      value={bookingStart}
+                      onChange={setBookingStart}
+                      label="Start time"
+                      icon={<LuClock size={16} strokeWidth={1.5} />}
+                      minDateTime={minStartDateTime}
+                      placeholder="Select start date and time"
+                    />
+                  </div>
 
-              <div className="form-group">
-                <DateTimePicker
-                  value={bookingEnd}
-                  onChange={setBookingEnd}
-                  label="End time"
-                  icon={<LuClock size={16} strokeWidth={1.5} />}
-                  minDateTime={bookingStart || minStartDateTime}
-                  placeholder="Select end date and time"
-                />
-              </div>
+                  <div className="form-group">
+                    <DateTimePicker
+                      value={bookingEnd}
+                      onChange={setBookingEnd}
+                      label="End time"
+                      icon={<LuClock size={16} strokeWidth={1.5} />}
+                      minDateTime={bookingStart || minStartDateTime}
+                      placeholder="Select end date and time"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="form-group">
+                    <label className="slot-modal-label">Weekdays</label>
+                    <div className="flex gap-1" style={{ flexWrap: 'wrap' }}>
+                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, idx) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => toggleWeekday(idx)}
+                          className={`admin-btn ${recDays.includes(idx) ? 'update' : ''}`}
+                          style={{
+                            padding: '4px 9px',
+                            fontSize: '12px',
+                            backgroundColor: recDays.includes(idx) ? 'var(--accent)' : 'var(--bg-page)',
+                            color: recDays.includes(idx) ? '#ffffff' : 'var(--text-secondary)',
+                            border: '1px solid var(--border-hairline)',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="form-group" style={{ flex: 1 }}>
+                      <label className="slot-modal-label" htmlFor="rec-start-date">
+                        Start date
+                      </label>
+                      <input
+                        id="rec-start-date"
+                        type="date"
+                        className="slot-modal-input"
+                        value={recStartDate}
+                        onChange={(e) => setRecStartDate(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group" style={{ width: 110 }}>
+                      <label className="slot-modal-label" htmlFor="rec-weeks">
+                        Weeks
+                      </label>
+                      <select
+                        id="rec-weeks"
+                        className="slot-modal-input"
+                        value={recWeeks}
+                        onChange={(e) => setRecWeeks(parseInt(e.target.value, 10))}
+                      >
+                        <option value={1}>1 week</option>
+                        <option value={2}>2 weeks</option>
+                        <option value={3}>3 weeks</option>
+                        <option value={4}>4 weeks</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="form-group" style={{ flex: 1 }}>
+                      <label className="slot-modal-label" htmlFor="rec-start-time">
+                        Daily start
+                      </label>
+                      <input
+                        id="rec-start-time"
+                        type="time"
+                        className="slot-modal-input"
+                        value={recStartTime}
+                        onChange={(e) => setRecStartTime(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group" style={{ flex: 1 }}>
+                      <label className="slot-modal-label" htmlFor="rec-end-time">
+                        Daily end
+                      </label>
+                      <input
+                        id="rec-end-time"
+                        type="time"
+                        className="slot-modal-input"
+                        value={recEndTime}
+                        onChange={(e) => setRecEndTime(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -318,7 +539,7 @@ const SlotModal = ({
           )}
 
           <div className="slot-modal-actions">
-            {!isReserved && (
+            {!isReserved && !isMaintenance && bookingMode === 'single' && (
               <button
                 onClick={handleReserveClick}
                 className="slot-modal-btn primary"
@@ -332,6 +553,17 @@ const SlotModal = ({
                 ) : (
                   'Reserve bay'
                 )}
+              </button>
+            )}
+
+            {!isReserved && !isMaintenance && bookingMode === 'recurring' && (
+              <button
+                type="button"
+                onClick={handleRecurringSubmit}
+                className="slot-modal-btn primary"
+                disabled={recSubmitting || !selectedVehicleId}
+              >
+                {recSubmitting ? 'Scheduling...' : 'Schedule recurring bookings'}
               </button>
             )}
 

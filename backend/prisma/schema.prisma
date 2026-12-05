@@ -28,6 +28,7 @@ model User {
   shareMessages               ShareMessage[]
   bookings                    Booking[]
   waitlistAlerts              WaitlistAlert[]
+  favoriteSlots               FavoriteSlot[]
 }
 
 model Vehicle {
@@ -63,6 +64,7 @@ model ParkingSession {
 model Slot {
   id              String           @id @default(auto()) @map("_id") @db.ObjectId
   location        String           @unique
+  address         String?
   status          String           @default("Available")
   type            String? // Type of vehicle allowed in this slot (car, bike, suv, van, minibus)
   reservedBy      String?          @db.ObjectId
@@ -78,6 +80,7 @@ model Slot {
   shareRequests ShareRequest[]
   bookings      Booking[]
   waitlistAlerts WaitlistAlert[]
+  favoritedBy   FavoriteSlot[]
 }
 
 model ReservationHistory {
@@ -186,18 +189,43 @@ model ShareMessage {
 }
 
 model Booking {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  slotId       String   @db.ObjectId
-  slot         Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
-  userId       String   @db.ObjectId
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicleId    String   @db.ObjectId
-  vehicle      Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  bookingStart DateTime
-  bookingEnd   DateTime
-  status       String   @default("ACTIVE") // ACTIVE, SCHEDULED, COMPLETED, CANCELLED
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  slotId            String   @db.ObjectId
+  slot              Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  userId            String   @db.ObjectId
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleId         String   @db.ObjectId
+  vehicle           Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  bookingStart      DateTime
+  bookingEnd        DateTime
+  recurrenceGroupId String?
+  status            String   @default("ACTIVE") // ACTIVE, SCHEDULED, COMPLETED, CANCELLED
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model FavoriteSlot {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slotId    String   @db.ObjectId
+  slot      Slot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, slotId])
+}
+
+model PricingConfig {
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  key                   String   @unique @default("default")
+  carRate               Int      @default(120)
+  suvRate               Int      @default(120)
+  vanRate               Int      @default(140)
+  minibusRate           Int      @default(140)
+  bikeRate              Int      @default(100)
+  onlineReservationFee  Int      @default(20)
+  overstayPenaltyPerMin Int      @default(1)
+  updatedAt             DateTime @updatedAt
 }
 
 model WaitlistAlert {

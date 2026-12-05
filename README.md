@@ -6,14 +6,14 @@ A smart parking management and reservation web application built for **CSE470**.
 
 ## Features
 
-- **Smart Slot Booking & Scheduled Windows:** Browse available bays by vehicle type and status, reserve with atomic double-booking protection, schedule non-overlapping future windows (`Book later time`) with automatic promotion when the active stay ends, and jump straight to active sessions from the Occupied bays card.
+- **Smart Slot Booking, Favorites & Recurring Schedules:** Browse bays by vehicle type, address/zone, and status; pin favorite bays to the top; reserve with atomic double-booking protection; schedule non-overlapping future windows (`Book later time`) or recurring weekday commuter slots (`Recurring schedule`) with automatic promotion; and jump straight to active sessions from the Occupied bays card.
 - **Bay Availability Waitlist Alerts (`Notify me`):** Watch any vehicle type (`Car`, `SUV`, `Bike`, `Van`, `Minibus`), get notified immediately when a matching bay is free (or when one opens up), and click the notification to jump straight to that bay's reservation popup.
-- **Account Profile & Password Recovery:** Manage driver details, change passwords, view trip/spend stats, and cancel scheduled bookings on `/profile`, plus recover forgotten passwords via 15-minute reset codes on `/auth`.
+- **Account Profile & Password Recovery:** Manage driver details, change passwords, view trip/spend stats, and cancel scheduled or recurring bookings on `/profile`, plus recover forgotten passwords via 15-minute reset codes on `/auth`.
 - **Vehicle Management:** Register, update, and remove user vehicles (`Car`, `SUV`, `Motorcycle`, etc.) with distinct vehicle icons and license plates.
-- **Check-In, Check-Out & Automated Maintenance:** Track active stays, calculate parking fees automatically via shared pricing rules, open an instant post-checkout payment modal (with PDF invoice download and inline star-rating feedback after payment), flag overstayed reservations, and auto-release expired no-show reservations (`node-cron` locally, Vercel Schedules in production).
-- **Sandbox Checkout, Invoices & Payments:** Settle pending fees using `Card`, `bKash / Nagad`, or `Gate Wallet` sandbox methods with transaction reference tracking (`TXN-...`), unified violation penalty calculation, and formatted PDF invoices (`jsPDF`).
+- **Live Session Cost Meter, Check-In/Out & Overstay Countdown:** Track active stays with a real-time elapsed timer, remaining-time countdown, and live estimated fee on `/entry-exit`, open an instant post-checkout payment modal (with PDF invoice download and inline star-rating feedback after payment), flag overstayed reservations, and auto-release expired no-show reservations (`node-cron` locally, Vercel Schedules in production).
+- **Sandbox Checkout, Invoices & Payments:** Settle pending fees using `Card`, `bKash / Nagad`, or `Gate Wallet` sandbox methods with transaction reference tracking (`TXN-...`), configurable pricing & violation penalties, and formatted PDF invoices (`jsPDF`).
 - **Slot Sharing & Notifications:** Request a share on another driver's reserved bay (`Share slot`, with matching vehicle validation and pre-filled reservation times), notify the current reservation holder in real time via header bell alerts and popups, track incoming/sent requests and chat messages, and automatically remove the previous reservation and reassign the bay to the requester when accepted.
-- **Admin Dashboard, Analytics & CSV Export:** Monitor revenue trends, bay occupancy, feedback rating distribution, vehicle-type usage (`Recharts`), recent reviews, top bays, manage users/slots/reservations/violations/feedback from role-protected admin routes, and export payment invoices, reservations, and summary reports to CSV.
+- **Admin Dashboard, Maintenance Mode, Pricing & CSV Export:** Manage bays with custom facility addresses and `Maintenance` status, configure hourly rates / reservation fees / overstay penalties from the **Pricing configuration** management tile, monitor KPIs and 6 analytics & insights charts (`Recharts`), and export payment invoices, reservations, and summary reports to CSV.
 
 ---
 
@@ -125,13 +125,13 @@ All backend routes are mounted in [backend/server.js](./backend/server.js):
 
 - `GET /api` — API health check
 - `/api/auth` — User registration, login, password recovery, and profile management (`/me`)
-- `/api/slots` — Parking bay CRUD, atomic reservation, and scheduled future bookings
+- `/api/slots` — Parking bay CRUD (with address & maintenance mode), atomic reservation, favorites, scheduled future bookings, and recurring bookings
 - `/api/vehicles` — User vehicle management (protected by ownership/admin)
 - `/api/parking` — Check-in, check-out, and parking session operations
 - `/api/reservation-history` — Reservation records, sandbox checkout, violations, and owner/admin management
 - `/api/users` — Admin user management
 - `/api/payment-invoices` — Billing, transaction receipts, and invoice history
-- `/api/admin` — Admin analytics routes
+- `/api/admin` — Admin analytics and configurable pricing (`GET/PUT /api/admin/pricing`) routes
 - `/api/feedback` — User feedback submission and admin review
 - `/api/share` — Slot sharing requests and messaging
 - `/api/waitlist` — Bay availability waitlist alerts (`Notify me`)

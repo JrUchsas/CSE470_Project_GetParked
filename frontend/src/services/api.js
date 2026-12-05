@@ -92,6 +92,21 @@ export const cancelScheduledBooking = async (bookingId) => {
   return data;
 };
 
+export const createRecurringBookings = async (slotId, payload) => {
+  const { data } = await API.post(`/slots/${slotId}/recurring-bookings`, payload);
+  return data;
+};
+
+export const getMyFavoriteSlotIds = async () => {
+  const { data } = await API.get('/slots/favorites/my');
+  return data;
+};
+
+export const toggleFavoriteSlot = async (slotId) => {
+  const { data } = await API.post(`/slots/${slotId}/favorite`);
+  return data;
+};
+
 // --- VEHICLE API CALLS ---
 export const getVehiclesByOwner = async (ownerId) => {
   const { data } = await API.get(`/vehicles/owner/${ownerId}`);
@@ -233,6 +248,16 @@ export const deleteUser = async (id) => {
 // --- ADMIN API CALLS ---
 export const getAdminDashboardAnalytics = async () => {
   const { data } = await API.get('/admin/analytics');
+  return data;
+};
+
+export const getPricingConfig = async () => {
+  const { data } = await API.get('/admin/pricing');
+  return data;
+};
+
+export const updateAdminPricingConfig = async (payload) => {
+  const { data } = await API.put('/admin/pricing', payload);
   return data;
 };
 
