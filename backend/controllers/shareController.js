@@ -13,14 +13,16 @@ const createShareRequest = async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields for share request.' });
     }
 
-    if (new Date(requestedStartTime) >= new Date(requestedEndTime)) {
+    const start = new Date(requestedStartTime);
+    const end = new Date(requestedEndTime);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
       return res.status(400).json({ message: 'Requested end time must be after start time.' });
     }
 
     // Ensure the slot exists, is currently Reserved, and is reserved by the original user
     const slot = await prisma.slot.findUnique({
       where: { id: slotId },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true } } },
     });
 
     if (!slot || slot.status !== 'Reserved' || slot.reservedBy !== originalUserId) {
@@ -153,8 +155,12 @@ const acceptAndTransferSlot = async (id, userId) => {
     };
   }
 
-  const updatedSlot = await prisma.slot.update({
-    where: { id: shareRequest.slotId },
+  const atomicTransfer = await prisma.slot.updateMany({
+    where: {
+      id: shareRequest.slotId,
+      status: 'Reserved',
+      reservedBy: userId,
+    },
     data: {
       status: 'Reserved',
       reservedBy: shareRequest.requesterId,
@@ -162,7 +168,18 @@ const acceptAndTransferSlot = async (id, userId) => {
       bookingStart: shareRequest.requestedStartTime,
       bookingEnd: shareRequest.requestedEndTime,
     },
-    include: { user: true, vehicle: true },
+  });
+
+  if (atomicTransfer.count === 0) {
+    return {
+      status: 409,
+      error: 'This reservation is no longer active or has already been transferred.',
+    };
+  }
+
+  const updatedSlot = await prisma.slot.findUnique({
+    where: { id: shareRequest.slotId },
+    include: { user: { select: { id: true, name: true } }, vehicle: true },
   });
 
   // Sync Booking records: close previous active booking and create one for the new driver

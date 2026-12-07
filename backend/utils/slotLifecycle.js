@@ -66,7 +66,7 @@ const releaseOrPromoteSlot = async (slotId) => {
         bookingStart: nextScheduled.bookingStart,
         bookingEnd: nextScheduled.bookingEnd,
       },
-      include: { user: true, vehicle: true },
+      include: { user: { select: { id: true, name: true } }, vehicle: true },
     });
 
     return { promoted: true, slot: promotedSlot, booking: nextScheduled };

@@ -9,10 +9,18 @@ const normalizeEmail = (email) => (email || '').trim().toLowerCase();
 const hashResetToken = (token) =>
   crypto.createHash('sha256').update(String(token)).digest('hex');
 
-const generateToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, {
+const generateToken = (id) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is not configured');
+  }
+  return jwt.sign({ id }, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
     expiresIn: '30d',
   });
+};
+
+const isValidPasswordLength = (pwd) =>
+  typeof pwd === 'string' && pwd.length >= 6 && pwd.length <= 128;
 
 // @desc    Register a new user
 // @route   POST /api/auth/signup
@@ -25,8 +33,8 @@ const signup = async (req, res) => {
     return res.status(400).json({ message: 'Please provide name, email, and password' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+  if (!isValidPasswordLength(password)) {
+    return res.status(400).json({ message: 'Password must be between 6 and 128 characters long' });
   }
 
   try {
@@ -43,7 +51,7 @@ const signup = async (req, res) => {
       data: {
         name: name.trim(),
         email: normalizedEmail,
-        contact: contact ? contact.trim() : null,
+        contact: contact ? String(contact).trim() : null,
         password: hashedPassword,
       },
     });
@@ -57,7 +65,7 @@ const signup = async (req, res) => {
       token: generateToken(user.id),
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error: error.message });
+    res.status(500).json({ message: 'Failed to create account' });
   }
 };
 
@@ -68,7 +76,7 @@ const login = async (req, res) => {
   const { email, password } = req.body;
   const normalizedEmail = normalizeEmail(email);
 
-  if (!normalizedEmail || !password) {
+  if (!normalizedEmail || typeof password !== 'string' || !password || password.length > 128) {
     return res.status(400).json({ message: 'Please provide email and password' });
   }
 
@@ -88,7 +96,7 @@ const login = async (req, res) => {
       res.status(401).json({ message: 'Invalid email or password' });
     }
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error: error.message });
+    res.status(500).json({ message: 'Authentication failed' });
   }
 };
 
@@ -110,7 +118,7 @@ const forgotPassword = async (req, res) => {
       });
     }
 
-    const rawToken = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const rawToken = crypto.randomBytes(8).toString('hex').toUpperCase();
     const hashedToken = hashResetToken(rawToken);
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
@@ -122,9 +130,13 @@ const forgotPassword = async (req, res) => {
       },
     });
 
+    const isProd =
+      process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production';
+    const canReturnDemoToken = !isProd && user.role !== 'admin';
+
     res.json({
       message: 'Reset code generated. It expires in 15 minutes.',
-      ...(process.env.NODE_ENV !== 'production' ? { resetToken: rawToken } : {}),
+      ...(canReturnDemoToken ? { resetToken: rawToken } : {}),
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to generate password reset code' });
@@ -142,12 +154,12 @@ const resetPassword = async (req, res) => {
     return res.status(400).json({ message: 'Email, reset code, and new password are required' });
   }
 
-  if (newPassword.length < 6) {
-    return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+  if (!isValidPasswordLength(newPassword)) {
+    return res.status(400).json({ message: 'New password must be between 6 and 128 characters long' });
   }
 
   try {
-    const hashedToken = hashResetToken(token.trim().toUpperCase());
+    const hashedToken = hashResetToken(String(token).trim().toUpperCase());
     const user = await prisma.user.findFirst({
       where: {
         email: normalizedEmail,
@@ -265,8 +277,8 @@ const updateMyProfile = async (req, res) => {
       if (!matches) {
         return res.status(400).json({ message: 'Current password is incorrect' });
       }
-      if (newPassword.length < 6) {
-        return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+      if (!isValidPasswordLength(newPassword)) {
+        return res.status(400).json({ message: 'New password must be between 6 and 128 characters long' });
       }
       const salt = await bcrypt.genSalt(10);
       updateData.password = await bcrypt.hash(newPassword, salt);

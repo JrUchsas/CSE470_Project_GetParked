@@ -7,11 +7,26 @@ const createFeedback = async (req, res) => {
   const { rating, comment, reservationHistoryId } = req.body;
   const userId = req.user.id; // from protect middleware
 
-  if (!rating || !reservationHistoryId) {
+  if (rating === undefined || rating === null || !reservationHistoryId) {
     return res.status(400).json({ message: 'Rating and reservation ID are required.' });
   }
 
+  const parsedRating = Number(rating);
+  if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+    return res.status(400).json({ message: 'Rating must be an integer between 1 and 5.' });
+  }
+
   try {
+    const reservation = await prisma.reservationHistory.findUnique({
+      where: { id: reservationHistoryId },
+    });
+    if (!reservation) {
+      return res.status(404).json({ message: 'Reservation record not found.' });
+    }
+    if (req.user.role !== 'admin' && reservation.userId !== userId) {
+      return res.status(403).json({ message: 'Not authorized to leave feedback for this reservation.' });
+    }
+
     // Check if feedback for this reservation already exists
     const existingFeedback = await prisma.feedback.findUnique({
       where: { reservationHistoryId },
@@ -21,11 +36,14 @@ const createFeedback = async (req, res) => {
       return res.status(400).json({ message: 'Feedback has already been submitted for this reservation.' });
     }
 
+    const sanitizedComment =
+      typeof comment === 'string' && comment.trim() ? comment.trim().slice(0, 1000) : null;
+
     const feedback = await prisma.feedback.create({
       data: {
-        rating: parseInt(rating, 10),
-        comment,
-        userId,
+        rating: parsedRating,
+        comment: sanitizedComment,
+        userId: reservation.userId,
         reservationHistoryId,
       },
     });

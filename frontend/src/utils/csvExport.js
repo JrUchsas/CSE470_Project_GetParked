@@ -1,6 +1,10 @@
 const escapeCsvCell = (value) => {
   if (value === null || value === undefined) return '""';
-  const str = String(value).replace(/\r?\n/g, ' ');
+  let str = String(value).replace(/\r?\n/g, ' ');
+  // Neutralize spreadsheet formula prefixes (=, +, -, @, tab) to prevent CSV injection
+  if (/^[=+\-@\t]/.test(str)) {
+    str = `'${str}`;
+  }
   return `"${str.replace(/"/g, '""')}"`;
 };
 

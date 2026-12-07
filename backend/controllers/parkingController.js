@@ -111,11 +111,11 @@ const checkIn = async (req, res) => {
 
     const vehicle = await prisma.vehicle.findUnique({
       where: { id: vehicleId },
-      include: { owner: true },
+      include: { owner: { select: { id: true, name: true } } },
     });
     const slot = await prisma.slot.findUnique({
       where: { id: slotId },
-      include: { user: true, vehicle: true },
+      include: { user: { select: { id: true, name: true } }, vehicle: true },
     });
 
     if (!vehicle || !slot) {
@@ -181,7 +181,7 @@ const checkOut = async (req, res) => {
     const parkingSession = await prisma.parkingSession.findUnique({
       where: { id },
       include: {
-        vehicle: { include: { owner: true } },
+        vehicle: { include: { owner: { select: { id: true, name: true } } } },
         slot: true,
       },
     });
@@ -226,20 +226,23 @@ const getParkingSessionBySlot = async (req, res) => {
     });
 
     if (!parkingSession) {
-      const allSessionsCount = await prisma.parkingSession.count({
-        where: { slotId },
-      });
-
       return res.status(404).json({
         error: 'No active parking session found for this slot',
         slotId,
-        allSessions: allSessionsCount,
       });
+    }
+
+    if (
+      req.user.role !== 'admin' &&
+      parkingSession.vehicle?.ownerId !== req.user.id &&
+      parkingSession.slot?.reservedBy !== req.user.id
+    ) {
+      return res.status(403).json({ error: 'Not authorized to view this parking session' });
     }
 
     res.json(parkingSession);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to get parking session', details: error.message });
+    res.status(500).json({ error: 'Failed to get parking session' });
   }
 };
 
@@ -326,7 +329,7 @@ const checkOutBySlot = async (req, res) => {
     const updatedParkingSession = await finalizeCheckOutSession(parkingSession);
     res.json(updatedParkingSession);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to check-out', details: error.message });
+    res.status(500).json({ error: 'Failed to check-out' });
   }
 };
 

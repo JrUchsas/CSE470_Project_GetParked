@@ -9,11 +9,18 @@ const {
   updateMyProfile,
 } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
+const { createRateLimiter } = require('../middleware/securityMiddleware');
 
-router.post('/signup', signup);
-router.post('/login', login);
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password', resetPassword);
+const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: 'Too many authentication attempts. Please wait 15 minutes and try again.',
+});
+
+router.post('/signup', authRateLimiter, signup);
+router.post('/login', authRateLimiter, login);
+router.post('/forgot-password', authRateLimiter, forgotPassword);
+router.post('/reset-password', authRateLimiter, resetPassword);
 router.get('/me', protect, getMyProfile);
 router.put('/me', protect, updateMyProfile);
 

@@ -389,16 +389,18 @@ const ReservationHistoryPage = () => {
                     >
                       {history.paymentStatus === 'Paid' ? 'Paid' : 'Not paid'}
                     </span>
-                    <button
-                      type="button"
-                      className="history-delete-button"
-                      disabled={deletingId === history.id}
-                      onClick={(e) => handleDeleteEntry(history, e)}
-                      aria-label={`Delete reservation for ${history.vehiclePlate}`}
-                    >
-                      <LuTrash2 size={14} strokeWidth={1.6} />
-                      <span>{deletingId === history.id ? 'Deleting...' : 'Delete'}</span>
-                    </button>
+                    {history.paymentStatus === 'Paid' && !history.violationType && (
+                      <button
+                        type="button"
+                        className="history-delete-button"
+                        disabled={deletingId === history.id}
+                        onClick={(e) => handleDeleteEntry(history, e)}
+                        aria-label={`Delete reservation for ${history.vehiclePlate}`}
+                      >
+                        <LuTrash2 size={14} strokeWidth={1.6} />
+                        <span>{deletingId === history.id ? 'Deleting...' : 'Delete'}</span>
+                      </button>
+                    )}
                     <span className="history-row-chevron" aria-hidden="true">
                       <LuChevronRight size={18} strokeWidth={1.75} />
                     </span>

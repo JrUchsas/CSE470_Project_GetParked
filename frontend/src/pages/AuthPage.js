@@ -237,7 +237,7 @@ const AuthPage = ({ onLogin }) => {
                   onChange={(e) => setResetToken(e.target.value)}
                   required
                   className="auth-input font-mono"
-                  placeholder="Enter 8-character reset code"
+                  placeholder="Enter reset code"
                 />
                 {issuedDemoToken && (
                   <span style={{ fontSize: '12px', color: 'var(--accent)', marginTop: 4 }}>

@@ -2,8 +2,16 @@ const crypto = require('crypto');
 const { createPaymentInvoice } = require('./paymentInvoiceController');
 const prisma = require('../prisma/client');
 
-const validateSandboxPayment = (paymentMethod, paymentDetails = {}) => {
-  const method = (paymentMethod || 'Online').trim();
+const SAFE_HISTORY_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  contact: true,
+  role: true,
+};
+
+const validateSandboxPayment = (paymentMethod, paymentDetails = {}, isAdmin = false) => {
+  const method = (paymentMethod || '').trim();
 
   if (method === 'Card') {
     const digits = String(paymentDetails.cardNumber || '').replace(/\s+/g, '');
@@ -29,6 +37,8 @@ const validateSandboxPayment = (paymentMethod, paymentDetails = {}) => {
   if (method === 'Mobile Banking') {
     const phone = String(paymentDetails.mobileNumber || '').replace(/[\s-]/g, '');
     const pin = String(paymentDetails.pin || '').trim();
+    const provider = String(paymentDetails.provider || 'bKash').trim();
+    const safeProvider = ['bKash', 'Nagad', 'Rocket', 'Upay'].includes(provider) ? provider : 'bKash';
 
     if (!/^\d{10,15}$/.test(phone)) {
       return { error: 'Enter a valid 10-15 digit mobile banking number.' };
@@ -38,7 +48,7 @@ const validateSandboxPayment = (paymentMethod, paymentDetails = {}) => {
     }
 
     return {
-      paymentMethod: `Mobile Banking (${paymentDetails.provider || 'bKash'})`,
+      paymentMethod: `Mobile Banking (${safeProvider})`,
       paymentAccount: `${phone.slice(0, 3)}****${phone.slice(-3)}`,
     };
   }
@@ -50,10 +60,14 @@ const validateSandboxPayment = (paymentMethod, paymentDetails = {}) => {
     };
   }
 
-  return {
-    paymentMethod: method || 'Online',
-    paymentAccount: null,
-  };
+  if (isAdmin && method === 'Online') {
+    return {
+      paymentMethod: 'Online',
+      paymentAccount: null,
+    };
+  }
+
+  return { error: 'Please select a supported payment method (Card, Mobile Banking, or Gate Wallet).' };
 };
 
 // Get reservation history for a user
@@ -122,7 +136,7 @@ const createReservationHistory = async (req, res) => {
       include: {
         slot: true,
         vehicle: true,
-        user: true,
+        user: { select: SAFE_HISTORY_USER_SELECT },
       },
     });
     res.status(201).json(reservationHistory);
@@ -136,7 +150,7 @@ const getAllReservationHistory = async (req, res) => {
   try {
     const reservationHistory = await prisma.reservationHistory.findMany({
       include: {
-        user: true,
+        user: { select: SAFE_HISTORY_USER_SELECT },
         slot: true,
       },
       orderBy: {
@@ -154,6 +168,14 @@ const getAllReservationHistory = async (req, res) => {
 const updatePaymentStatus = async (req, res) => {
   const { id } = req.params;
   const { paymentStatus, paymentMethod, paymentDetails } = req.body;
+
+  if (!['Paid', 'Not Paid'].includes(paymentStatus)) {
+    return res.status(400).json({ error: 'Invalid payment status value' });
+  }
+
+  if (req.user && req.user.role !== 'admin' && paymentStatus !== 'Paid') {
+    return res.status(403).json({ error: 'Drivers can only settle payments as Paid' });
+  }
 
   try {
     const existing = await prisma.reservationHistory.findUnique({ where: { id } });
@@ -174,7 +196,11 @@ const updatePaymentStatus = async (req, res) => {
 
     let paymentMeta = {};
     if (paymentStatus === 'Paid') {
-      const validated = validateSandboxPayment(paymentMethod, paymentDetails);
+      const validated = validateSandboxPayment(
+        paymentMethod,
+        paymentDetails,
+        req.user?.role === 'admin'
+      );
       if (validated.error) {
         return res.status(400).json({ error: validated.error });
       }
@@ -218,7 +244,7 @@ const getReservationHistoryById = async (req, res) => {
     const history = await prisma.reservationHistory.findUnique({
       where: { id },
       include: {
-        user: true,
+        user: { select: SAFE_HISTORY_USER_SELECT },
         slot: true,
       },
     });
@@ -300,12 +326,25 @@ const updateReservation = async (req, res) => {
     penaltyFee,
   } = req.body;
 
-  const parseOptionalInt = (val) => {
-    if (val === undefined) return undefined;
-    if (val === '' || val === null) return null;
+  const parseNonNegativeInt = (val) => {
+    if (val === undefined) return { value: undefined };
+    if (val === '' || val === null) return { value: null };
     const parsed = parseInt(val, 10);
-    return Number.isNaN(parsed) ? undefined : parsed;
+    if (Number.isNaN(parsed) || parsed < 0) return { error: true };
+    return { value: parsed };
   };
+
+  if (paymentStatus !== undefined && !['Paid', 'Not Paid'].includes(paymentStatus)) {
+    return res.status(400).json({ error: 'paymentStatus must be Paid or Not Paid' });
+  }
+
+  const parsedDuration =
+    duration === undefined || duration === '' ? { value: undefined } : parseNonNegativeInt(duration);
+  const parsedFee = parseNonNegativeInt(fee);
+  const parsedPenalty = parseNonNegativeInt(penaltyFee);
+  if (parsedDuration.error || parsedFee.error || parsedPenalty.error) {
+    return res.status(400).json({ error: 'Duration, fee, and penalty must be non-negative integers' });
+  }
 
   try {
     const updatedReservation = await prisma.reservationHistory.update({
@@ -322,22 +361,22 @@ const updateReservation = async (req, res) => {
         reservedEnd: reservedEnd ? new Date(reservedEnd) : undefined,
         checkInTime: checkInTime === undefined ? undefined : (checkInTime ? new Date(checkInTime) : null),
         checkOutTime: checkOutTime === undefined ? undefined : (checkOutTime ? new Date(checkOutTime) : null),
-        duration: duration === undefined || duration === '' ? undefined : parseInt(duration, 10),
-        fee: parseOptionalInt(fee),
+        duration: parsedDuration.value,
+        fee: parsedFee.value,
         paymentStatus: paymentStatus || undefined,
         violationType: violationType === undefined ? undefined : (violationType || null),
-        penaltyFee: parseOptionalInt(penaltyFee),
+        penaltyFee: parsedPenalty.value,
       },
     });
     res.json(updatedReservation);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to update reservation', details: error.message });
+    res.status(500).json({ error: 'Failed to update reservation' });
   }
 };
 
 // @desc    Delete a reservation
 // @route   DELETE /api/reservation-history/:id
-// @access  Private (owner or admin)
+// @access  Private (owner when settled/clean, or admin)
 const deleteReservation = async (req, res) => {
   const { id } = req.params;
   try {
@@ -348,13 +387,25 @@ const deleteReservation = async (req, res) => {
     if (req.user.role !== 'admin' && existing.userId !== req.user.id) {
       return res.status(403).json({ message: 'Not authorized to delete this reservation' });
     }
+    if (req.user.role !== 'admin') {
+      if (existing.paymentStatus !== 'Paid') {
+        return res.status(403).json({
+          message: 'Unpaid reservation records cannot be deleted before payment.',
+        });
+      }
+      if (existing.violationType) {
+        return res.status(403).json({
+          message: 'Reservation records with recorded violations can only be removed by an admin.',
+        });
+      }
+    }
 
     await prisma.reservationHistory.delete({
       where: { id },
     });
     res.json({ message: 'Reservation deleted successfully' });
   } catch (error) {
-    res.status(500).json({ error: 'Failed to delete reservation', details: error.message });
+    res.status(500).json({ error: 'Failed to delete reservation' });
   }
 };
 

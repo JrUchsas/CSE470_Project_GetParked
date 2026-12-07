@@ -12,20 +12,21 @@ const {
   getMyFavoriteSlotIds,
   toggleFavoriteSlot,
 } = require('../controllers/slotController');
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect, optionalProtect, authorize } = require('../middleware/authMiddleware');
+const { validateObjectIdParams } = require('../middleware/securityMiddleware');
 
 router.get('/favorites/my', protect, getMyFavoriteSlotIds);
-router.post('/:id/favorite', protect, toggleFavoriteSlot);
+router.post('/:id/favorite', protect, validateObjectIdParams('id'), toggleFavoriteSlot);
 
 router.get('/bookings/my', protect, getMyBookings);
-router.delete('/bookings/:bookingId', protect, cancelScheduledBooking);
-router.post('/:id/bookings', protect, createScheduledBooking);
-router.post('/:id/recurring-bookings', protect, createRecurringBookings);
+router.delete('/bookings/:bookingId', protect, validateObjectIdParams('bookingId'), cancelScheduledBooking);
+router.post('/:id/bookings', protect, validateObjectIdParams('id'), createScheduledBooking);
+router.post('/:id/recurring-bookings', protect, validateObjectIdParams('id'), createRecurringBookings);
 
-router.route('/').get(getSlots).post(protect, authorize('admin'), createSlot);
+router.route('/').get(optionalProtect, getSlots).post(protect, authorize('admin'), createSlot);
 router
   .route('/:id')
-  .put(protect, updateSlot)
-  .delete(protect, authorize('admin'), deleteSlot);
+  .put(protect, validateObjectIdParams('id'), updateSlot)
+  .delete(protect, validateObjectIdParams('id'), authorize('admin'), deleteSlot);
 
 module.exports = router;

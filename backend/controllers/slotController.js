@@ -3,8 +3,10 @@ const prisma = require('../prisma/client');
 const { releaseOrPromoteSlot, notifyWaitlistForSlot } = require('../utils/slotLifecycle');
 
 const SLOT_INCLUDE = {
-  user: true,
-  vehicle: true,
+  user: { select: { id: true, name: true } },
+  vehicle: {
+    select: { id: true, licensePlate: true, model: true, color: true, type: true, ownerId: true },
+  },
   parkingSessions: {
     where: {
       OR: [{ checkOutTime: null }, { checkOutTime: { isSet: false } }],
@@ -29,18 +31,34 @@ const hasWindowOverlap = (startA, endA, startB, endB) => {
   return new Date(startA) < new Date(endB) && new Date(endA) > new Date(startB);
 };
 
-// @desc    Fetch all slots
+// @desc    Fetch all slots (public availability summary; full details for authenticated users)
 // @route   GET /api/slots
-// @access  Public
+// @access  Public / Private
 const getSlots = async (req, res) => {
   try {
+    if (!req.user) {
+      const publicSlots = await prisma.slot.findMany({
+        orderBy: { location: 'asc' },
+        select: {
+          id: true,
+          location: true,
+          address: true,
+          status: true,
+          type: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      return res.json(publicSlots);
+    }
+
     const slots = await prisma.slot.findMany({
       orderBy: { location: 'asc' },
       include: SLOT_INCLUDE,
     });
     res.json(slots);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error: error.message });
+    res.status(500).json({ message: 'Failed to load slots' });
   }
 };
 
@@ -77,7 +95,7 @@ const createSlot = async (req, res) => {
     await notifyWaitlistForSlot(newSlot);
     res.status(201).json(newSlot);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error: error.message });
+    res.status(500).json({ message: 'Failed to create slot' });
   }
 };
 
@@ -245,7 +263,6 @@ const updateSlot = async (req, res) => {
       }
 
       if (
-        existingSlot.reservedBy &&
         requester.role !== 'admin' &&
         existingSlot.reservedBy !== requester.id
       ) {
@@ -355,7 +372,7 @@ const updateSlot = async (req, res) => {
     if (error.code === 'P2002') {
       return res.status(400).json({ message: 'A bay with this code already exists.' });
     }
-    res.status(500).json({ message: 'Failed to update slot', error: error.message });
+    res.status(500).json({ message: 'Failed to update slot' });
   }
 };
 
@@ -368,7 +385,7 @@ const deleteSlot = async (req, res) => {
     await prisma.slot.delete({ where: { id } });
     res.json({ message: 'Slot removed' });
   } catch (error) {
-    res.status(500).json({ message: 'Could not delete slot', error: error.message });
+    res.status(500).json({ message: 'Could not delete slot' });
   }
 };
 

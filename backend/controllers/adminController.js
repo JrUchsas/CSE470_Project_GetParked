@@ -119,7 +119,7 @@ const getAdminDashboardAnalytics = async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching admin dashboard analytics:', error);
-    res.status(500).json({ message: 'Failed to load admin analytics', error: error.message });
+    res.status(500).json({ message: 'Failed to load admin analytics' });
   }
 };
 

@@ -90,7 +90,7 @@ const getPaymentInvoiceByReservationId = async (req, res) => {
       include: {
         reservationHistory: {
           include: {
-            user: true
+            user: { select: { id: true, name: true, email: true, contact: true } }
           }
         }
       }
@@ -121,7 +121,7 @@ const getAllPaymentInvoices = async (req, res) => {
       include: {
         reservationHistory: {
           include: {
-            user: true
+            user: { select: { id: true, name: true, email: true, contact: true } }
           }
         }
       },
@@ -147,7 +147,7 @@ const getPaymentInvoiceByNumber = async (req, res) => {
       include: {
         reservationHistory: {
           include: {
-            user: true
+            user: { select: { id: true, name: true, email: true, contact: true } }
           }
         }
       }

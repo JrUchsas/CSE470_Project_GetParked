@@ -53,6 +53,19 @@ const getUserById = async (req, res) => {
 // @access  Admin
 const updateUser = async (req, res) => {
   const { name, email, contact, role } = req.body;
+  const ALLOWED_ROLES = ['user', 'admin'];
+
+  if (role !== undefined && !ALLOWED_ROLES.includes(role)) {
+    return res.status(400).json({ message: 'Role must be user or admin' });
+  }
+
+  if (req.user?.id === req.params.id && role !== undefined && role !== 'admin') {
+    return res.status(400).json({ message: 'Admins cannot revoke their own admin role' });
+  }
+
+  if (name !== undefined && !String(name).trim()) {
+    return res.status(400).json({ message: 'Name cannot be empty' });
+  }
 
   try {
     const user = await prisma.user.findUnique({
@@ -63,12 +76,17 @@ const updateUser = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    const normalizedEmail = email !== undefined ? String(email).trim().toLowerCase() : user.email;
+    if (!normalizedEmail) {
+      return res.status(400).json({ message: 'Email cannot be empty' });
+    }
+
     const updatedUser = await prisma.user.update({
       where: { id: req.params.id },
       data: {
-        name: name || user.name,
-        email: email || user.email,
-        contact: contact || user.contact,
+        name: name !== undefined ? String(name).trim() : user.name,
+        email: normalizedEmail,
+        contact: contact !== undefined ? (contact ? String(contact).trim() : null) : user.contact,
         role: role || user.role,
       },
       select: {
@@ -83,6 +101,9 @@ const updateUser = async (req, res) => {
 
     res.status(200).json(updatedUser);
   } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({ message: 'Email address is already in use' });
+    }
     res.status(500).json({ message: 'Server Error' });
   }
 };
@@ -91,6 +112,10 @@ const updateUser = async (req, res) => {
 // @route   DELETE /api/users/:id
 // @access  Admin
 const deleteUser = async (req, res) => {
+  if (req.user?.id === req.params.id) {
+    return res.status(400).json({ message: 'Cannot delete your own admin account' });
+  }
+
   try {
     await prisma.user.delete({
       where: { id: req.params.id },

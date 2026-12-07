@@ -73,7 +73,11 @@ const updateVehicle = async (req, res) => {
       });
 
       for (const session of activeParkingSessions) {
-        if (session.slot && session.slot.type !== type) {
+        if (
+          session.slot &&
+          session.slot.type &&
+          session.slot.type.toLowerCase() !== String(type).toLowerCase()
+        ) {
           // Type mismatch: close the session cleanly using the standard fee calculation
           const checkOutTime = new Date();
           const pricingConfig = await getActivePricingConfig();
@@ -161,6 +165,14 @@ const deleteVehicle = async (req, res) => {
     }
     if (req.user && req.user.role !== 'admin' && existingVehicle.ownerId !== req.user.id) {
       return res.status(403).json({ error: 'Not authorized to delete this vehicle' });
+    }
+    const activeOccupiedSlot = await prisma.slot.findFirst({
+      where: { vehicleId: id, status: 'Occupied' },
+    });
+    if (activeOccupiedSlot) {
+      return res.status(400).json({
+        error: 'Cannot delete a vehicle that is currently checked in. Please check out first.',
+      });
     }
     await prisma.vehicle.delete({
       where: { id },
